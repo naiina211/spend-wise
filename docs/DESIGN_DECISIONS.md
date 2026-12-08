@@ -54,3 +54,30 @@ calls it from cron. Later, a Celery task is a 3-line wrapper that calls the same
 | Anonymous throttling at 60/min (login/register get stricter scopes in Phase 1) | Basic brute-force protection. |
 | DB not published to host in Compose | Reduces attack surface. |
 | Prod image runs as non-root, migrations not auto-run | Safer, and safe with multiple replicas. |
+
+## ADR-6: Phase 1 auth implementation notes
+**Endpoints** (`/api/v1/auth/`): `register`, `login`, `refresh`, `logout`, `csrf`, `me` (GET/PATCH), `change-password`.
+
+**Session flow for the SPA (Phase 7).**
+1. Page load: `POST /refresh/` (browser sends the HttpOnly cookie). If it answers 403 (no CSRF cookie yet), call `GET /csrf/` and retry once. 401 means "show the login page".
+2. Login/register: the body returns `{access, user}`; the refresh token arrives only as a cookie.
+3. API calls: `Authorization: Bearer <access>`. On 401, refresh once, retry once; concurrent 401s share one refresh call.
+
+**Security properties (each one has a test).**
+| Property | How |
+|---|---|
+| Refresh token unreadable by JS | `HttpOnly`, never present in a JSON body |
+| Stolen/replayed refresh token | Rotated on every use; old one blacklisted; replay returns 401 |
+| CSRF on cookie endpoints | `refresh` and `logout` enforce Django's double-submit token |
+| Account enumeration at login | Same 401 and message for unknown email and wrong password |
+| Brute force | Per-IP throttles: login 10/min, register 5/min, password change 5/min |
+| Password change | Revokes every other device's refresh tokens; current device gets fresh tokens |
+| Data isolation | `/me/` only returns `request.user`; there is no user ID in the URL |
+| Email handling | Lowercased and unique case-insensitively |
+
+**Known trade-offs.**
+- Login is not CSRF-protected (it has no existing session to hijack). Standard practice, and the throttle limits abuse.
+- Registration reveals whether an email is taken. Accepted for usability; the throttle limits harvesting.
+- Throttle counters use the per-process cache, so with 3 gunicorn workers the effective limit is up to 3x. Moving the cache to Redis fixes this and fits the planned Celery/Redis step.
+- In production set `NUM_PROXIES = 1` (done in `prod.py`) so limits use the real client IP behind Nginx.
+- Avatar upload is deferred: it needs object storage (S3), which conflicts with the stateless-container rule until we decide on it.

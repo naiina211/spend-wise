@@ -7,3 +7,4 @@ CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 # Dev runs over http, so cookies cannot be Secure here. Prod enforces it.
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
+REFRESH_COOKIE_SECURE = False  # http in dev
