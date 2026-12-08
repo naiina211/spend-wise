@@ -1,0 +1,56 @@
+# SpendWise: Design Decisions and Trade-offs
+
+Each record states the decision, the reasoning, and what we gave up.
+
+## ADR-1: Recurring transactions: management command now, Celery-ready later
+**Decision.** All logic lives in `apps/recurring/services.py` as a plain function,
+`generate_due_transactions(as_of: date) -> Result`. Today `manage.py generate_recurring`
+calls it from cron. Later, a Celery task is a 3-line wrapper that calls the same function.
+
+**Idempotency (three layers).**
+1. DB constraint: `UNIQUE(recurring_source, date)` on `Transaction`. Duplicates are impossible, even under races.
+2. Generation runs per rule inside `transaction.atomic()` with `select_for_update(skip_locked=True)`, so two workers never process the same rule.
+3. `next_due_date` advances in the same transaction as the insert. Missed days are caught up in a loop.
+
+**Trade-off.** Cron has no retries or visibility. Accepted for now; Celery adds that later without touching business logic.
+
+## ADR-2: Auth tokens: in-memory access token, HttpOnly refresh cookie
+**Decision.**
+- Access token (10 min) is returned in the JSON body and held in JS memory only. It is sent as `Authorization: Bearer`.
+- Refresh token (7 days, rotating, blacklisted after use) is set as an `HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth/` cookie. JS cannot read it.
+- On page load the SPA calls `/auth/refresh` to restore the session. Axios interceptor refreshes on 401 and retries once, de-duplicating concurrent refreshes.
+- **CSRF:** the refresh and logout endpoints are cookie-authenticated, so they require a CSRF token (Django's double-submit cookie + `X-CSRFToken` header). Bearer-authenticated endpoints are not CSRF-prone.
+- **Same-origin deployment:** Nginx serves the SPA and proxies `/api`, so there is no CORS and SameSite can stay strict. In dev, Vite proxies `/api`.
+- Reuse of a rotated (blacklisted) refresh token is rejected.
+
+**Trade-off.** A page refresh costs one extra request. Worth it: XSS can no longer steal a long-lived token.
+**Phase 0 status.** Settings (`ROTATE_REFRESH_TOKENS`, blacklist app, secure cookie flags) are in place; the views arrive in Phase 1.
+
+## ADR-3: ML threshold: at least 6 months of expense history
+`ml/predict.py` returns `{"status": "insufficient_data", "months_available": n, "months_required": 6}` unless there are 6 distinct calendar months with expense data (the current partial month is excluded). The UI shows that message plus a progress indicator. No prediction is ever fabricated.
+**Trade-off.** New users see no prediction for 6 months. Predictions on less data would be noise.
+
+## ADR-4: Deployment: EC2 + Docker Compose, portable to ECS Fargate + RDS
+**Decision.** Production Compose: `nginx` (TLS, static SPA, `/api` proxy), `backend` (gunicorn), `db` (Postgres, named volume). TLS via Let's Encrypt (certbot).
+
+**Portability rules we follow from day one:**
+- 12-factor config: everything via env vars; `DATABASE_URL` means swapping to RDS is a one-line change.
+- Stateless backend container; no local file writes. Static files and uploads can move to S3 later.
+- `/api/v1/health/` is the health check ALB or ECS will use.
+- Migrations are an explicit deploy step, not run at container start.
+- Same Docker image in dev, CI and prod (different build targets only).
+- Secrets: `.env` on EC2 with 600 permissions now; AWS Secrets Manager or SSM Parameter Store later, injected as the same env vars.
+
+**Trade-off.** Single host means no HA and manual deploys. Fine for a portfolio project, and migration cost is low.
+
+## ADR-5: Other foundations
+| Decision | Reason |
+|---|---|
+| Custom `User` (email login) created in Phase 0 | Swapping `AUTH_USER_MODEL` after the first migration is very painful. |
+| Settings split `base / dev / prod`; `SECRET_KEY` has no default | App refuses to start unsafely configured. Prod requires `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. |
+| Uniform error envelope `{error:{code,message,details}}` | Frontend handles one shape. |
+| `UserScopedViewSet` base class | Isolation is the default; forgetting to filter is hard. Cross-user access returns 404, not 403. |
+| `Decimal` money, computed (not stored) aggregates | No float errors, no drift. |
+| Anonymous throttling at 60/min (login/register get stricter scopes in Phase 1) | Basic brute-force protection. |
+| DB not published to host in Compose | Reduces attack surface. |
+| Prod image runs as non-root, migrations not auto-run | Safer, and safe with multiple replicas. |

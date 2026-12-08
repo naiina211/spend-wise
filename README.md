@@ -1,0 +1,30 @@
+# SpendWise
+
+Smart personal finance management: Django REST + PostgreSQL + React.
+**Status: Phase 0 complete (foundation).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+
+## Quick start
+```bash
+cp .env.example .env                       # then set DJANGO_SECRET_KEY and POSTGRES_PASSWORD (and the same password in DATABASE_URL)
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"   # use this for DJANGO_SECRET_KEY
+make up                                    # builds and starts db + backend
+curl http://localhost:8000/api/v1/health/  # {"status":"ok","database":"up"}
+```
+Swagger UI: http://localhost:8000/api/docs/
+
+Create an admin user: `docker compose exec backend python manage.py createsuperuser`
+
+## Tests
+```bash
+make test
+```
+
+## Layout
+```
+backend/config/    settings (base/dev/prod), urls
+backend/common/    error envelope, pagination, user-scoped viewset, health check
+backend/apps/      accounts (custom User); other apps are added phase by phase
+```
+
+## Roadmap
+Phase 0 foundation ✅ · 1 auth · 2 transactions · 3 budgets/notifications · 4 dashboard/analytics · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy
