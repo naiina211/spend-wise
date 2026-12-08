@@ -1,7 +1,7 @@
 # SpendWise
 
 Smart personal finance management: Django REST + PostgreSQL + React.
-**Status: Phase 0 complete (foundation).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+**Status: Phase 1 complete (authentication).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
 
 ## Quick start
 ```bash
@@ -13,6 +13,10 @@ curl http://localhost:8000/api/v1/health/  # {"status":"ok","database":"up"}
 Swagger UI: http://localhost:8000/api/docs/
 
 Create an admin user: `docker compose exec backend python manage.py createsuperuser`
+
+## Auth API (Phase 1)
+`POST /api/v1/auth/register|login|refresh|logout`, `GET /api/v1/auth/csrf`, `GET|PATCH /api/v1/auth/me`, `POST /api/v1/auth/change-password`.
+Access token goes in the `Authorization: Bearer` header; the refresh token is an HttpOnly cookie. Try it in Swagger (`/api/docs/`).
 
 ## Tests
 ```bash
@@ -27,4 +31,4 @@ backend/apps/      accounts (custom User); other apps are added phase by phase
 ```
 
 ## Roadmap
-Phase 0 foundation ✅ · 1 auth · 2 transactions · 3 budgets/notifications · 4 dashboard/analytics · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy
+Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions · 3 budgets/notifications · 4 dashboard/analytics · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy
