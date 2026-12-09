@@ -23,6 +23,6 @@ jobs:
       - run: pip install -r requirements/dev.txt
       # App labels are listed explicitly: without them Django silently skips apps whose migrations/ folder
       # is missing, which is exactly the failure this step must catch. Add each new app here.
-      - run: python manage.py makemigrations --check --dry-run accounts
+      - run: python manage.py makemigrations --check --dry-run accounts transactions
       - run: pytest
   # frontend job added in Phase 7

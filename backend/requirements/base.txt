@@ -4,3 +4,4 @@ djangorestframework-simplejwt==5.5.1
 drf-spectacular==0.30.0
 django-environ==0.14.0
 psycopg[binary]==3.3.9
+django-filter==25.1

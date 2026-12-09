@@ -1,19 +1,23 @@
 # syntax=docker/dockerfile:1
 FROM python:3.12-slim AS base
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DEFAULT_TIMEOUT=100 PIP_RETRIES=10
 WORKDIR /app
 RUN groupadd -r app && useradd -r -g app -d /app app
 
 FROM base AS dev
+# Optional PyPI mirror for bad networks: docker compose build --build-arg PIP_INDEX_URL=<url> backend
+ARG PIP_INDEX_URL
 COPY requirements/ requirements/
-RUN pip install -r requirements/dev.txt
+# The cache mount keeps downloaded wheels between attempts, so every retry makes progress.
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements/dev.txt
 COPY . .
 USER app
 CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"]
 
 FROM base AS prod
+ARG PIP_INDEX_URL
 COPY requirements/ requirements/
-RUN pip install -r requirements/prod.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements/prod.txt
 COPY . .
 ENV DJANGO_SETTINGS_MODULE=config.settings.prod
 RUN DJANGO_SECRET_KEY=build-only DATABASE_URL=sqlite:////tmp/b.db DJANGO_ALLOWED_HOSTS=x CSRF_TRUSTED_ORIGINS=https://x \

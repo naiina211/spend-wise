@@ -81,3 +81,17 @@ calls it from cron. Later, a Celery task is a 3-line wrapper that calls the same
 - Throttle counters use the per-process cache, so with 3 gunicorn workers the effective limit is up to 3x. Moving the cache to Redis fixes this and fits the planned Celery/Redis step.
 - In production set `NUM_PROXIES = 1` (done in `prod.py`) so limits use the real client IP behind Nginx.
 - Avatar upload is deferred: it needs object storage (S3), which conflicts with the stateless-container rule until we decide on it.
+
+## ADR-7: Phase 2 categories and transactions
+| Decision | Reason |
+|---|---|
+| System categories are 16 shared rows (`user = NULL`), seeded by an idempotent data migration | No per-signup copying; they are read-only (403 on edit/delete) |
+| Category names unique case-insensitively, per user, via DB constraints on `Lower(name)`; the API also rejects clashes with system names | Friendly errors plus a DB-level guarantee |
+| `Category.type` is immutable after creation | `Transaction.type` copies it (no join for aggregates), so changing it would corrupt data |
+| Deleting a category in use returns **409**; `?reassign_to=<id>` moves its transactions (same type, atomic) then deletes | Users never silently lose data (`on_delete=PROTECT`) |
+| Another user's category ID is reported as "Invalid category" and filtering by it returns nothing | The API never confirms whether someone else's IDs exist |
+| Money fields are `Decimal`; the API returns amounts as **strings** (`"250.50"`) | Avoids float rounding in JSON. The frontend must format them, not `parseFloat` blindly |
+| DB `CHECK (amount > 0)` plus serializer validation | Defence in depth |
+| List queries use `select_related("category")`; a test asserts the query count stays constant | No N+1 queries |
+| CSV export streams rows and prefixes cells starting with `= + - @` with `'` | Memory-safe for large exports; blocks spreadsheet formula injection |
+| `recurring_source` and its `UNIQUE(recurring_source, date)` are added in Phase 5 | Avoids a dangling FK to an app that doesn't exist yet |

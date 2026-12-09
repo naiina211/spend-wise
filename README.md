@@ -1,7 +1,7 @@
 # SpendWise
 
 Smart personal finance management: Django REST + PostgreSQL + React.
-**Status: Phase 1 complete (authentication).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+**Status: Phase 2 complete (categories and transactions).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
 
 ## Quick start
 ```bash
@@ -18,6 +18,12 @@ Create an admin user: `docker compose exec backend python manage.py createsuperu
 `POST /api/v1/auth/register|login|refresh|logout`, `GET /api/v1/auth/csrf`, `GET|PATCH /api/v1/auth/me`, `POST /api/v1/auth/change-password`.
 Access token goes in the `Authorization: Bearer` header; the refresh token is an HttpOnly cookie. Try it in Swagger (`/api/docs/`).
 
+## Categories and transactions API (Phase 2)
+- `GET/POST /api/v1/categories/` (`?type=`), `PATCH/DELETE /api/v1/categories/{id}/` (`DELETE ...?reassign_to=<id>` when in use)
+- `GET/POST /api/v1/transactions/`, `GET/PATCH/DELETE /api/v1/transactions/{id}/`
+- List params: `search`, `type`, `category`, `payment_method`, `date_from`, `date_to`, `min_amount`, `max_amount`, `ordering` (`date`, `amount`, `created_at`, prefix `-` to reverse), `page`, `page_size`
+- `GET /api/v1/transactions/export/` streams a CSV and accepts the same filters
+
 ## Tests
 ```bash
 make test
@@ -31,4 +37,4 @@ backend/apps/      accounts (custom User); other apps are added phase by phase
 ```
 
 ## Roadmap
-Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions · 3 budgets/notifications · 4 dashboard/analytics · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy
+Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications · 4 dashboard/analytics · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy
