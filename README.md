@@ -1,7 +1,7 @@
 # SpendWise
 
 Smart personal finance management: Django REST + PostgreSQL + React.
-**Status: Phase 2 complete (categories and transactions).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+**Status: Phase 3 complete (budgets and notifications).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
 
 ## Quick start
 ```bash
@@ -24,6 +24,12 @@ Access token goes in the `Authorization: Bearer` header; the refresh token is an
 - List params: `search`, `type`, `category`, `payment_method`, `date_from`, `date_to`, `min_amount`, `max_amount`, `ordering` (`date`, `amount`, `created_at`, prefix `-` to reverse), `page`, `page_size`
 - `GET /api/v1/transactions/export/` streams a CSV and accepts the same filters
 
+## Budgets and notifications API (Phase 3)
+- `GET/POST /api/v1/budgets/` (`?month=YYYY-MM`), `PATCH/DELETE /api/v1/budgets/{id}/` (only the amount can change)
+- `GET /api/v1/budgets/summary/?month=YYYY-MM`: planned vs actual, overall plus per category, with `ok | warning | exceeded` status
+- `GET /api/v1/notifications/` (`?is_read=`, `?type=`), `POST .../{id}/read/`, `POST .../read-all/`, `GET .../unread-count/`
+- Alerts at 80% and 100% of a budget are created automatically when expenses are saved, once per budget per month.
+
 ## Tests
 ```bash
 make test
@@ -37,4 +43,4 @@ backend/apps/      accounts (custom User); other apps are added phase by phase
 ```
 
 ## Roadmap
-Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications · 4 dashboard/analytics · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy
+Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy

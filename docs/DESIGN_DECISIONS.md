@@ -95,3 +95,24 @@ calls it from cron. Later, a Celery task is a 3-line wrapper that calls the same
 | List queries use `select_related("category")`; a test asserts the query count stays constant | No N+1 queries |
 | CSV export streams rows and prefixes cells starting with `= + - @` with `'` | Memory-safe for large exports; blocks spreadsheet formula injection |
 | `recurring_source` and its `UNIQUE(recurring_source, date)` are added in Phase 5 | Avoids a dangling FK to an app that doesn't exist yet |
+
+## ADR-8: Phase 3 budgets and notifications
+| Decision | Reason |
+|---|---|
+| One `Budget` row per (user, category, month); `category = NULL` is the overall budget; month always stored as the 1st | Simple model; two partial unique constraints because NULLs are distinct in a plain unique constraint |
+| Spending is computed from transactions in one grouped query, never stored | Cannot drift when transactions are edited or deleted; the summary costs 2-3 queries however many budgets exist (tested) |
+| Overall budget measures **all** expenses, independent of category budgets | Matches how people think about a monthly limit |
+| Status uses exact Decimal comparison: `>= 80%` warning, `>= 100%` exceeded | No float rounding at the boundaries (tested at 79.99, 80.00, 100.00) |
+| `percent_used` is rounded half-up to 1 decimal | Python's default (banker's rounding) turned 46.05 into 46.0; users expect 46.1 |
+| Only the amount of a budget can be changed | A different category or month is a different budget |
+| Alerts are created by a `post_save` signal in the `budgets` app | The `transactions` app never needs to know budgets exist |
+| Alert failures are caught and logged | A notification problem must never fail the user's transaction |
+| `Notification.dedupe_key` + a DB unique constraint (`budget:<id>:warning` / `:exceeded`) | "Fires once per budget per month" is a database guarantee, not just application logic |
+| Creating or changing a budget also checks it against current spending | Setting a limit below what is already spent alerts immediately |
+| "Current month" uses the user's profile timezone | A user in India is in tomorrow while UTC is still today |
+| Money in the summary is a 2-decimal string | Consistent with the rest of the API; DRF would otherwise turn Decimals into floats |
+
+**Known edge cases (accepted).**
+- Jumping from under 80% to over 100% in one step sends only the "exceeded" alert. If spending later drops under 100% and rises again, no second "exceeded" is sent, but a "warning" may appear once.
+- Moving transactions between categories with the bulk reassign-on-delete flow does not re-check budgets (it bypasses `post_save`).
+- Raising a budget after an alert does not "re-arm" it for that month.

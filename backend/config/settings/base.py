@@ -26,6 +26,8 @@ INSTALLED_APPS = [
     "common",
     "apps.accounts",
     "apps.transactions",
+    "apps.budgets",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -117,6 +119,10 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Personal finance management API.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "TransactionTypeEnum": "apps.transactions.models.TransactionType.choices",
+        "NotificationTypeEnum": "apps.notifications.models.NotificationType.choices",
+    },
 }
 
 LOGGING = {
