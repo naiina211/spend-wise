@@ -144,3 +144,41 @@ calls it from cron. Later, a Celery task is a 3-line wrapper that calls the same
 **Known limits.**
 - Insights compare a partial current month with a full previous month early in the month, so "decreased" messages are common in the first days. A "same period last month" comparison is a possible later refinement.
 - `analytics/prediction/` arrives in Phase 9.
+
+## ADR-10: Phase 5 recurring transactions
+**Idempotency, in layers** (each one is tested; the first two with real parallel workers on Postgres):
+1. `UNIQUE(recurring_source, date)` on `Transaction`: the database makes a duplicate impossible.
+2. Each rule is processed in its own transaction under `SELECT ... FOR UPDATE SKIP LOCKED`, locking only the rule's row (`of=("self",)`): two workers never process the same rule.
+3. The rule's progress (`occurrences_generated`, `next_due_date`) is saved in the same transaction as the inserts: a crash rolls both back and the next run retries.
+4. Occurrences are created with `get_or_create`, so an occurrence that already exists is skipped, never an error.
+
+| Decision | Reason |
+|---|---|
+| The schedule is `start_date` + `occurrences_generated`; the n-th date is always computed from the original start date | No drift: a monthly rule starting Jan 31 gives Feb 28, **Mar 31**, Apr 30, not Mar 28. Leap-day yearly rules return to Feb 29 |
+| `next_due_date` is a stored copy, indexed with `is_active` | The daily job finds due rules with an index, not a scan |
+| One failing rule never stops the others; the command exits non-zero if any failed | Cron/monitoring notices, nobody else's rent is skipped |
+| Each user's own "today" (profile timezone) decides what is due; `--as-of` overrides for everyone | A user in UTC+14 is not a day late |
+| Rules starting today or earlier generate immediately on creation (and when resumed) | Users do not wait for tonight's cron to see their rule work |
+| Start date must be within the last year or next 10 years | Prevents accidental mass back-fill |
+| Catch-up creates every missed occurrence but sends **one** summary notification per run | No notification spam |
+| **Pause skips**: occurrences due while paused are not back-filled on resume | Matches what "paused" means; avoids a surprise burst of old transactions |
+| `type`, `frequency` and `start_date` are immutable; amount, description, category, notes, payment method and end date are editable | Changing the schedule's identity would invalidate its history. Delete and recreate instead |
+| End date is inclusive; a finished rule becomes `completed` (not resumable, 409) | Clear lifecycle: `active`, `paused`, `completed` |
+| Deleting a rule keeps its generated transactions (`SET_NULL`) | History belongs to the user |
+| Deleting a generated transaction does not bring it back | Progress already moved past that date |
+| `recurring_source` is read-only in the API | Clients cannot forge or fake a rule's transactions |
+| Generated expenses go through the normal save path, so budget alerts fire | A recurring rent can trigger the 80% warning |
+
+**Operations.** Cron on the EC2 host (Phase 10 sets this up):
+`5 0 * * * cd /opt/spendwise && docker compose exec -T backend python manage.py generate_recurring`
+Run it more often if you like; it is idempotent. Monthly summaries: see ADR-9.
+
+**Moving to Celery later** needs no change to the engine, only a wrapper:
+```python
+@shared_task
+def generate_recurring():
+    return dataclasses.asdict(generate_due_transactions())
+```
+scheduled with Celery Beat. The row lock and unique constraint already make concurrent workers safe.
+
+**Not included (by choice):** a lazy "generate on login" check (cron plus immediate generation on create/resume covers it), and dry-run mode.

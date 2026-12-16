@@ -19,6 +19,7 @@ from apps.accounts.models import User
 from apps.budgets import services as budget_services
 from apps.budgets.models import Budget
 from apps.notifications.models import Notification
+from apps.recurring.models import RecurringTransaction
 from apps.transactions.models import Category, Transaction
 from common.timeutils import add_months, user_today
 
@@ -45,6 +46,13 @@ DESCRIPTIONS = {
     "Healthcare": ["Pharmacy", "Doctor visit", "Dental check-up"],
     "Others": ["Haircut", "Laundry", "Misc"],
 }
+# Standing rules for the Recurring page. They start *after* today, so they never duplicate the seeded history.
+RECURRING = [  # (category, type, day of month, amount, payment method, description)
+    ("Salary", "income", 1, "4200.00", "bank_transfer", "Monthly salary"),
+    ("Rent", "expense", 3, "1350.00", "bank_transfer", "Apartment rent"),
+    ("Bills", "expense", 7, "35.00", "bank_transfer", "Mobile plan"),
+    ("Entertainment", "expense", 12, "15.99", "credit_card", "Streaming subscription"),
+]
 BUDGETS = {None: "3200.00", "Food": "550.00", "Shopping": "250.00", "Entertainment": "150.00", "Transportation": "200.00"}
 
 
@@ -74,6 +82,7 @@ class Command(BaseCommand):
         else:
             Transaction.objects.filter(user=user).delete()
             Budget.objects.filter(user=user).delete()
+            RecurringTransaction.objects.filter(user=user).delete()
             Notification.objects.filter(user=user).delete()
             user.set_password(password)
             user.save()
@@ -87,6 +96,12 @@ class Command(BaseCommand):
             last_day = today.day if back == 0 else calendar.monthrange(month.year, month.month)[1]
             rows += self._month(rng, cats, user, month, last_day, is_current=(back == 0))
         Transaction.objects.bulk_create(rows, batch_size=500)
+
+        for name, ctype, day, amount, method, description in RECURRING:
+            first = today.replace(day=day) if today.day < day else add_months(today, 1).replace(day=day)
+            RecurringTransaction.objects.create(user=user, category=cats[(name, ctype)], type=ctype, amount=Decimal(amount),
+                                                payment_method=method, description=description, frequency="monthly",
+                                                start_date=first)
 
         current = add_months(today, 0)
         for back in range(3):

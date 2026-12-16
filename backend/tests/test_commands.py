@@ -44,6 +44,26 @@ def test_seed_creates_realistic_data():
     assert Notification.objects.filter(user=user).exists()
 
 
+def test_seed_creates_recurring_rules_that_do_not_duplicate_history():
+    from apps.recurring.models import RecurringTransaction
+    from apps.recurring.services import generate_due_transactions
+    run("seed_demo", "--force")
+    user = User.objects.get(email="demo@spendwise.app")
+    rules = RecurringTransaction.objects.filter(user=user)
+    today = user_today(user)
+    assert rules.count() == 4 and all(r.is_active and r.next_due_date > today for r in rules)
+    before = Transaction.objects.filter(user=user).count()
+    assert generate_due_transactions(as_of=today).transactions_created == 0        # nothing is due, nothing doubled
+    assert Transaction.objects.filter(user=user).count() == before
+
+
+def test_seed_reset_replaces_recurring_rules():
+    from apps.recurring.models import RecurringTransaction
+    run("seed_demo", "--force")
+    run("seed_demo", "--force", "--reset")
+    assert RecurringTransaction.objects.count() == 4
+
+
 def test_seed_is_deterministic_and_reset_does_not_duplicate():
     run("seed_demo", "--force", "--months", "6")
     first = sorted(Transaction.objects.values_list("date", "amount", "description"))

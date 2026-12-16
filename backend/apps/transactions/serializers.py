@@ -55,12 +55,13 @@ class TransactionSerializer(serializers.ModelSerializer):
     amount = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
     description = serializers.CharField(max_length=255)
     notes = serializers.CharField(max_length=1000, required=False, allow_blank=True)
+    recurring_source = serializers.PrimaryKeyRelatedField(read_only=True)
 
     class Meta:
         model = Transaction
         fields = ("id", "type", "category", "category_detail", "amount", "description", "date",
-                  "payment_method", "notes", "created_at", "updated_at")
-        read_only_fields = ("id", "created_at", "updated_at")
+                  "payment_method", "notes", "recurring_source", "created_at", "updated_at")
+        read_only_fields = ("id", "recurring_source", "created_at", "updated_at")
 
     def validate_description(self, value):
         value = value.strip()

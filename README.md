@@ -1,7 +1,7 @@
 # SpendWise
 
 Smart personal finance management: Django REST + PostgreSQL + React.
-**Status: Phase 4 complete (dashboard, analytics, insights).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+**Status: Phase 5 complete (recurring transactions).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
 
 ## Quick start
 ```bash
@@ -36,6 +36,12 @@ Access token goes in the `Authorization: Bearer` header; the refresh token is an
 - `GET /api/v1/analytics/` + `income-vs-expense | category-breakdown | weekly-trend | monthly-comparison | savings-trend` (all take `date_from`, `date_to`; `category-breakdown` also takes `type`, `limit`)
 - `GET /api/v1/analytics/report/export/`: CSV financial report
 
+## Recurring transactions API (Phase 5)
+- `GET/POST /api/v1/recurring/` (`?is_active=`, `?type=`, `?frequency=`, `?search=`), `GET/PATCH/DELETE /api/v1/recurring/{id}/`
+- `POST /api/v1/recurring/{id}/pause/` and `.../resume/`
+- Frequencies: daily, weekly, monthly, yearly. Rules starting today or in the past create their transactions immediately.
+- `python manage.py generate_recurring` creates everything that is due. Run it daily from cron; it is safe to run repeatedly.
+
 ## Demo data
 ```bash
 docker compose exec backend python manage.py seed_demo          # demo@spendwise.app / DemoPass123!
@@ -57,4 +63,4 @@ backend/apps/      accounts (custom User); other apps are added phase by phase
 ```
 
 ## Roadmap
-Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics ✅ · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy
+Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics ✅ · 5 recurring ✅ · 6 goals · 7-8 frontend · 9 ML · 10 deploy

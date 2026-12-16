@@ -64,16 +64,23 @@ class Transaction(TimeStampedModel):
     date = models.DateField()
     payment_method = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.OTHER)
     notes = models.TextField(blank=True)
+    # Set only on transactions generated from a recurring rule. Deleting the rule keeps the history.
+    recurring_source = models.ForeignKey("recurring.RecurringTransaction", null=True, blank=True, editable=False,
+                                         on_delete=models.SET_NULL, related_name="generated_transactions")
 
     class Meta:
         ordering = ["-date", "-id"]
-        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="transaction_amount_positive")]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="transaction_amount_positive"),
+            # THE idempotency guarantee: one rule can produce at most one transaction per date, enforced by the database.
+            models.UniqueConstraint(fields=["recurring_source", "date"], condition=Q(recurring_source__isnull=False),
+                                    name="uniq_recurring_occurrence"),
+        ]
         indexes = [
             models.Index(fields=["user", "-date"], name="tx_user_date_idx"),
             models.Index(fields=["user", "type", "date"], name="tx_user_type_date_idx"),
             models.Index(fields=["user", "category", "date"], name="tx_user_cat_date_idx"),
         ]
-        # Phase 5 adds recurring_source + UNIQUE(recurring_source, date) to make generation idempotent.
 
     def __str__(self):
         return f"{self.date} {self.type} {self.amount}"
