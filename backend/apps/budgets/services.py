@@ -3,13 +3,13 @@ cannot drift when transactions are edited or deleted."""
 import logging
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
-from zoneinfo import ZoneInfo
 
 from django.db.models import Q, Sum
-from django.utils import timezone
 
 from apps.notifications.models import NotificationType
 from apps.notifications.services import notify
+from common.money import money
+from common.timeutils import user_today
 from apps.transactions.models import Transaction
 
 from .models import Budget
@@ -21,14 +21,8 @@ OK, WARNING, EXCEEDED = "ok", "warning", "exceeded"
 
 
 def current_month(user, now: datetime | None = None) -> date:
-    """First day of 'this month' in the user's own timezone (a user in Asia/Kolkata is already in
-    tomorrow while UTC is still today)."""
-    now = now or timezone.now()
-    try:
-        tz = ZoneInfo(user.profile.timezone)
-    except Exception:
-        tz = ZoneInfo("UTC")
-    return now.astimezone(tz).date().replace(day=1)
+    """First day of 'this month' in the user's own timezone."""
+    return user_today(user, now).replace(day=1)
 
 
 def month_bounds(month: date) -> tuple[date, date]:
@@ -45,11 +39,6 @@ def budget_status(spent: Decimal, amount: Decimal) -> str:
     if spent * 100 >= amount * WARNING_PERCENT:
         return WARNING
     return OK
-
-
-def money(value: Decimal) -> str:
-    """Money crosses the API as a 2-decimal string, never a float (matches the serializers)."""
-    return f"{value:.2f}"
 
 
 def usage(spent: Decimal, amount: Decimal) -> dict:

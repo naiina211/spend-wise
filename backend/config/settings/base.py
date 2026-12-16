@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "apps.transactions",
     "apps.budgets",
     "apps.notifications",
+    "apps.analytics",
 ]
 
 MIDDLEWARE = [

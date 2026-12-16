@@ -8,7 +8,8 @@ api_v1 = [
     path("", include("apps.transactions.urls")),
     path("", include("apps.budgets.urls")),
     path("", include("apps.notifications.urls")),
-    # Later phases: analytics/, recurring/, goals/ ...
+    path("", include("apps.analytics.urls")),
+    # Later phases: recurring/, goals/ ...
 ]
 
 urlpatterns = [

@@ -1,7 +1,7 @@
 # SpendWise
 
 Smart personal finance management: Django REST + PostgreSQL + React.
-**Status: Phase 3 complete (budgets and notifications).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+**Status: Phase 4 complete (dashboard, analytics, insights).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
 
 ## Quick start
 ```bash
@@ -30,6 +30,20 @@ Access token goes in the `Authorization: Bearer` header; the refresh token is an
 - `GET /api/v1/notifications/` (`?is_read=`, `?type=`), `POST .../{id}/read/`, `POST .../read-all/`, `GET .../unread-count/`
 - Alerts at 80% and 100% of a budget are created automatically when expenses are saved, once per budget per month.
 
+## Dashboard and analytics API (Phase 4)
+- `GET /api/v1/dashboard/summary/?month=YYYY-MM`: income, expenses, balance, savings %, budget utilisation, month-over-month comparison, top categories, recent transactions, top insights
+- `GET /api/v1/insights/` (`?month=`, `?limit=`)
+- `GET /api/v1/analytics/` + `income-vs-expense | category-breakdown | weekly-trend | monthly-comparison | savings-trend` (all take `date_from`, `date_to`; `category-breakdown` also takes `type`, `limit`)
+- `GET /api/v1/analytics/report/export/`: CSV financial report
+
+## Demo data
+```bash
+docker compose exec backend python manage.py seed_demo          # demo@spendwise.app / DemoPass123!
+docker compose exec backend python manage.py seed_demo --reset  # regenerate
+docker compose exec backend python manage.py send_monthly_summaries
+```
+`seed_demo` creates 12 months of realistic transactions and budgets (development only; refuses to run when `DEBUG` is off).
+
 ## Tests
 ```bash
 make test
@@ -43,4 +57,4 @@ backend/apps/      accounts (custom User); other apps are added phase by phase
 ```
 
 ## Roadmap
-Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy
+Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics ✅ · 5 recurring · 6 goals · 7-8 frontend · 9 ML · 10 deploy

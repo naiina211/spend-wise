@@ -116,3 +116,31 @@ calls it from cron. Later, a Celery task is a 3-line wrapper that calls the same
 - Jumping from under 80% to over 100% in one step sends only the "exceeded" alert. If spending later drops under 100% and rises again, no second "exceeded" is sent, but a "warning" may appear once.
 - Moving transactions between categories with the bulk reassign-on-delete flow does not re-check budgets (it bypasses `post_save`).
 - Raising a budget after an alert does not "re-arm" it for that month.
+
+## ADR-9: Phase 4 dashboard, analytics and insights
+| Decision | Reason |
+|---|---|
+| `analytics` is a read-only app with no models | Every number is aggregated from `Transaction` rows, so dashboard, charts and exports can never disagree with the transaction list |
+| Monthly and weekly series use one grouped query with conditional sums (`Sum(..., filter=Q(type=...))`) and fill empty months/weeks with zeros in Python | Charts need continuous x-axes; one query instead of one per period |
+| Date ranges are inclusive; the first and last month only count dates inside the range | `date_from=2026-03-10` really means from the 10th. Ranges over 5 years are rejected (protects the database) |
+| Defaults: last 6 months (monthly charts), last 8 weeks (weekly) | Sensible first view without parameters |
+| Weeks start on Monday (ISO) | Consistent across Postgres and the API |
+| `savings_percent` is `null` when income is 0, and negative when overspending | 0% or an error would be misleading |
+| `change_percent` is `null` when there is no baseline | "+Infinity%" is not information |
+| Percentages are rounded half-up to 1 decimal; money is always a 2-decimal string (`common/money.py`) | One formatting rule for the whole API |
+| "Top spending categories" is `category-breakdown?limit=N`; percentages stay relative to the full total | One endpoint, no duplicated logic |
+| Dashboard returns everything in one call (about 14 queries, tested) | One request per page load instead of eight |
+| Insights are rule-based and each rule needs real data to fire | No invented insights. Rules: budget usage, category change vs last month, highest category, savings rate, discretionary spending |
+| Noise filters: a category change is reported only if it is at least 10% and at least 2% of last month's total spending | A category going from 10 to 20 is not news |
+| "Reduce spending" advice only targets Entertainment, Shopping and Travel, and only when the user is saving less than 20% | Never tells someone to cut rent, and doesn't nag people who are already saving well |
+| The 20% savings target is described as "a common rule of thumb" | It is a convention, not a fact about the user |
+| `current month` and `today` come from the user's profile timezone (`common/timeutils.py`) | Same fix as budgets, now shared |
+| CSV report has two sections (monthly summary, spending by category) and neutralises formula injection | Same protection as the transaction export |
+| `seed_demo` is deterministic (fixed seed), uses `bulk_create`, and refuses to run with `DEBUG=False` unless `--force` | Reproducible screenshots and tests; no accidental demo data in production |
+| `send_monthly_summaries` creates one notification per user per month (`dedupe_key = monthly_summary:YYYY-MM`) | Safe to run from cron more than once |
+
+**Cron for the monthly summary** (add on the EC2 host later, see Phase 10): `0 6 1 * * cd /opt/spendwise && docker compose exec -T backend python manage.py send_monthly_summaries`
+
+**Known limits.**
+- Insights compare a partial current month with a full previous month early in the month, so "decreased" messages are common in the first days. A "same period last month" comparison is a possible later refinement.
+- `analytics/prediction/` arrives in Phase 9.
