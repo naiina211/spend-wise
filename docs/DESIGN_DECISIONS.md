@@ -182,3 +182,22 @@ def generate_recurring():
 scheduled with Celery Beat. The row lock and unique constraint already make concurrent workers safe.
 
 **Not included (by choice):** a lazy "generate on login" check (cron plus immediate generation on create/resume covers it), and dry-run mode.
+
+## ADR-11: Phase 6 savings goals
+| Decision | Reason |
+|---|---|
+| No stored `saved` or `status`: saved is `SUM(contributions)`, status is computed | They can never disagree with the contributions. The list loads the saved amount for every goal in the same single query (tested: constant query count) |
+| Status rule lives in one pure function, `goal_metrics()`: `completed` once saved >= target, `overdue` if the date passes first, else `active` | One rule, used by the list, the filter, the summary and the tests |
+| `percent_complete` is rounded **down** and capped at 100 | 999.99 of 1000 must not read "100%" while the goal is still active |
+| Over-saving is allowed; `saved_amount` stays honest, percent is capped, `remaining` is never negative | People round up; blocking it would be annoying |
+| `required_monthly` = remaining / months left (days / 30.4375), with a minimum of one month | "How much per month do I need?" without absurd numbers close to the deadline |
+| `on_track` compares saved with the straight line from the goal's creation date (in the user's timezone) to its target date | A defined, explainable rule, not a guess. It is `null` for completed, overdue and open-ended goals |
+| Target date is optional; when given it cannot be in the past (an unchanged past date does not block other edits) | Open-ended goals are common; a new goal already overdue makes no sense |
+| Goal names are unique per user, case-insensitively (DB constraint on `Lower(name)`) | Prevents confusing duplicates |
+| Contributions cannot be dated in the future; backdated ones are allowed | Logging savings you already made is a real use. Future-dated "savings" are not savings yet |
+| No edit endpoint for contributions; delete (which returns the updated goal) and re-add | Fewer states to get wrong; mistakes are easy to undo |
+| A "goal reached" notification is sent once per goal (dedupe key `goal:<id>:completed`), also when lowering the target completes it | Undoing and redoing a contribution never celebrates twice. A notification failure never fails the contribution |
+| Contribution POST returns `{contribution, goal}` | The UI updates the progress ring without a second request |
+| Another user's goal, contribution or a mismatched goal/contribution pair is always a 404 | Same isolation rule as everywhere else |
+
+**Not included (by choice).** Withdrawals (delete the contribution instead), linking contributions to transactions or accounts, and per-goal currencies. These are possible extensions, not needed for the requirements.

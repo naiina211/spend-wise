@@ -64,6 +64,18 @@ def test_seed_reset_replaces_recurring_rules():
     assert RecurringTransaction.objects.count() == 4
 
 
+def test_seed_creates_savings_goals_including_a_completed_one():
+    from apps.savings_goals.models import SavingsContribution, SavingsGoal
+    run("seed_demo", "--force")
+    user = User.objects.get(email="demo@spendwise.app")
+    assert SavingsGoal.objects.filter(user=user).count() == 3
+    today = user_today(user)
+    assert not SavingsContribution.objects.filter(goal__user=user, date__gt=today).exists()
+    assert Notification.objects.filter(user=user, type="goal_completed").count() == 1     # the laptop
+    run("seed_demo", "--force", "--reset")
+    assert SavingsGoal.objects.filter(user=user).count() == 3
+
+
 def test_seed_is_deterministic_and_reset_does_not_duplicate():
     run("seed_demo", "--force", "--months", "6")
     first = sorted(Transaction.objects.values_list("date", "amount", "description"))

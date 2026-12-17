@@ -10,6 +10,7 @@ class NotificationType(models.TextChoices):
     BUDGET_EXCEEDED = "budget_exceeded", "Budget exceeded"
     RECURRING_GENERATED = "recurring_generated", "Recurring transaction generated"
     MONTHLY_SUMMARY = "monthly_summary", "Monthly summary available"
+    GOAL_COMPLETED = "goal_completed", "Savings goal reached"
 
 
 class Notification(TimeStampedModel):

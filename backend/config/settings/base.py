@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.analytics",
     "apps.recurring",
+    "apps.savings_goals",
 ]
 
 MIDDLEWARE = [

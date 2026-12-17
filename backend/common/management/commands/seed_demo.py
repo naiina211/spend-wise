@@ -8,7 +8,7 @@ Data is deterministic (fixed random seed) so screenshots and tests are reproduci
 """
 import calendar
 import random
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -20,6 +20,8 @@ from apps.budgets import services as budget_services
 from apps.budgets.models import Budget
 from apps.notifications.models import Notification
 from apps.recurring.models import RecurringTransaction
+from apps.savings_goals import services as goal_services
+from apps.savings_goals.models import SavingsContribution, SavingsGoal
 from apps.transactions.models import Category, Transaction
 from common.timeutils import add_months, user_today
 
@@ -53,6 +55,12 @@ RECURRING = [  # (category, type, day of month, amount, payment method, descript
     ("Bills", "expense", 7, "35.00", "bank_transfer", "Mobile plan"),
     ("Entertainment", "expense", 12, "15.99", "credit_card", "Streaming subscription"),
 ]
+# (name, target, days until target date or None, contributions as (days ago, amount))
+GOALS = [
+    ("Emergency fund", "6000.00", 365, [(210, "500.00"), (180, "400.00"), (150, "400.00"), (120, "450.00"), (90, "400.00"), (60, "400.00"), (30, "450.00"), (5, "400.00")]),
+    ("Summer vacation", "2400.00", 120, [(75, "300.00"), (40, "350.00"), (12, "250.00")]),
+    ("New laptop", "1200.00", None, [(80, "400.00"), (45, "400.00"), (10, "400.00")]),  # completed
+]
 BUDGETS = {None: "3200.00", "Food": "550.00", "Shopping": "250.00", "Entertainment": "150.00", "Transportation": "200.00"}
 
 
@@ -83,6 +91,7 @@ class Command(BaseCommand):
             Transaction.objects.filter(user=user).delete()
             Budget.objects.filter(user=user).delete()
             RecurringTransaction.objects.filter(user=user).delete()
+            SavingsGoal.objects.filter(user=user).delete()
             Notification.objects.filter(user=user).delete()
             user.set_password(password)
             user.save()
@@ -102,6 +111,14 @@ class Command(BaseCommand):
             RecurringTransaction.objects.create(user=user, category=cats[(name, ctype)], type=ctype, amount=Decimal(amount),
                                                 payment_method=method, description=description, frequency="monthly",
                                                 start_date=first)
+
+        for name, target, days_ahead, contributions in GOALS:
+            goal = SavingsGoal.objects.create(user=user, name=name, target_amount=Decimal(target),
+                                              target_date=today + timedelta(days=days_ahead) if days_ahead else None)
+            SavingsContribution.objects.bulk_create([
+                SavingsContribution(goal=goal, amount=Decimal(amount), date=today - timedelta(days=ago), note="Monthly saving")
+                for ago, amount in contributions])
+            goal_services.check_completion(goal)
 
         current = add_months(today, 0)
         for back in range(3):
