@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="SpendWise: see where your money goes and plan what comes next." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>SpendWise</title>
+    <script>
+      // Apply the saved theme before first paint so dark-mode users never see a white flash.
+      (function () {
+        try {
+          var saved = localStorage.getItem("spendwise-theme") || "system";
+          var dark = saved === "dark" || (saved === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

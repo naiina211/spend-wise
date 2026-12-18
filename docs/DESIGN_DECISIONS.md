@@ -201,3 +201,31 @@ scheduled with Celery Beat. The row lock and unique constraint already make conc
 | Another user's goal, contribution or a mismatched goal/contribution pair is always a 404 | Same isolation rule as everywhere else |
 
 **Not included (by choice).** Withdrawals (delete the contribution instead), linking contributions to transactions or accounts, and per-goal currencies. These are possible extensions, not needed for the requirements.
+
+## ADR-12: Phase 7 frontend foundation
+**Stack:** React 19, Vite 8, Tailwind CSS 4, React Router 7, Axios, Lucide, Recharts (installed for Phase 8). Plain JavaScript, as specified. Versions are locked by `package-lock.json`; CI installs with `npm ci`.
+
+| Decision | Reason |
+|---|---|
+| The dev server proxies `/api` to Django (`changeOrigin: false`); Nginx does the same in production | One origin: no CORS, and the SameSite refresh cookie works. Django's CSRF check compares `Origin` with `Host`, so the proxy must not rewrite `Host` |
+| The access token lives only in a module variable (`api/tokenStore.js`) | Never in localStorage, cookies or React state, so XSS cannot read a stored token. A test asserts this |
+| On page load the app calls `/auth/refresh/` (HttpOnly cookie) then `/auth/me/` | This is how a reload keeps you signed in without storing a token |
+| Refresh is **single-flight**: any number of simultaneous 401s share one refresh request | Refresh tokens rotate, so a second parallel refresh would be rejected and sign the user out (tested, and the test fails if this is removed) |
+| A 401 triggers exactly one refresh and one replay; login/register/refresh/logout never trigger it | No retry loops, no refreshing because a password was wrong |
+| CSRF: the refresh/logout calls send `X-CSRFToken` from the cookie; if there is no cookie, `/auth/csrf/` is fetched first; a 403 fetches a new one and retries once | Matches the backend's double-submit design (ADR-2) |
+| A dead session returns the user to sign-in with an explanation ("Your session expired") | Never a silent bounce |
+| Every failure becomes an `ApiError` with plain-language text; 5xx details are never shown; throttling and network errors have friendly wording | One error model for every form and page |
+| Money is formatted from the API's strings and never added or compared as JS numbers | The backend does the arithmetic (ADR-7/8); no float errors in the UI |
+| Data loading is a small `useFetch` hook (stale data stays visible while reloading, late responses are ignored) | The spec's stack has no data library, and the needs so far are simple. We can add one later if pages demand it |
+| Pages are lazy-loaded chunks | Charts (Phase 8) will not slow down sign-in. Main bundle is about 113 kB gzipped |
+| `localStorage` is used only for UI preferences (theme, sidebar state), wrapped in try/catch | Not sensitive; degrades gracefully in private mode |
+| `ProtectedRoute` remembers where you were going and returns you there after sign-in | Deep links survive the login |
+
+**Design system.** Inter (self-hosted via `@fontsource-variable/inter`, no CDN), slate neutrals, one indigo accent, semantic green/amber/rose, tabular figures for money. Every surface and text colour is a CSS variable with a light and a dark value (`index.css`), so components never hard-code colours and dark mode works everywhere. Cards use a 12px radius, controls 8px, with hairline borders and a very light shadow. Copy is sentence case, buttons name their action ("Create account"), and errors say what to do. Accessibility baseline: visible focus rings, skip link, labelled form fields with `aria-invalid`/`aria-describedby`, `aria-current` on navigation, colour never the only signal, reduced-motion respected, keyboard-operable menus (Escape closes).
+
+**Pages in this phase:** sign in, register, the app shell (collapsible sidebar, mobile drawer, top bar with theme switch, unread badge and account menu), and a dashboard connected to the real API (KPIs, budget utilisation, insights, empty/loading/error states). The other six sections are honest stand-ins that say what they will do; Phase 8 replaces them.
+
+**Known limits.**
+- Two browser tabs refreshing at the very same instant can race on the rotating refresh cookie, and one tab may be signed out. A cross-tab lock (BroadcastChannel) is a possible later fix.
+- Rendering could not be checked visually in the build environment (no browser available). Behaviour is covered by 47 automated tests and an end-to-end run against the real backend through the dev proxy; **please look at the pages in a browser and report anything that looks off.**
+- The frontend is not containerised yet: Docker/Nginx arrive in Phase 10.

@@ -1,7 +1,7 @@
 # SpendWise
 
 Smart personal finance management: Django REST + PostgreSQL + React.
-**Status: Phase 6 complete (savings goals).** See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+**Status: Phase 7 complete (frontend foundation).** The backend is feature-complete except ML prediction. See `docs/DESIGN_DECISIONS.md` for architecture decisions.
 
 ## Quick start
 ```bash
@@ -55,6 +55,18 @@ docker compose exec backend python manage.py send_monthly_summaries
 ```
 `seed_demo` creates 12 months of realistic transactions and budgets (development only; refuses to run when `DEBUG` is off).
 
+## Frontend (Phase 7)
+React 19 + Vite + Tailwind CSS 4 in `frontend/`. Needs Node.js 20 or newer.
+```bash
+docker compose up -d            # the API, on http://localhost:8000
+cd frontend
+npm install
+npm run dev                     # the app, on http://localhost:5173
+```
+Sign in with the demo account (`docker compose exec backend python manage.py seed_demo`): `demo@spendwise.app` / `DemoPass123!`.
+The dev server forwards `/api` to Django, so the browser sees one origin (no CORS; the refresh cookie works as designed).
+Frontend tests and a production build: `npm test`, `npm run build`.
+
 ## Tests
 ```bash
 make test
@@ -68,4 +80,4 @@ backend/apps/      accounts (custom User); other apps are added phase by phase
 ```
 
 ## Roadmap
-Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics ✅ · 5 recurring ✅ · 6 goals ✅ · 7-8 frontend · 9 ML · 10 deploy
+Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics ✅ · 5 recurring ✅ · 6 goals ✅ · 7 frontend foundation ✅ · 8 frontend pages · 9 ML · 10 deploy
