@@ -74,5 +74,5 @@ class TransactionSerializer(serializers.ModelSerializer):
         ttype = attrs.get("type", getattr(self.instance, "type", None))
         if category and ttype and category.type != ttype:
             raise serializers.ValidationError(
-                {"category": f"A {category.type} category cannot be used for a {ttype} transaction."})
+                {"category": f"An {category.type} category cannot be used for an {ttype} transaction."})
         return attrs

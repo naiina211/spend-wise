@@ -229,3 +229,25 @@ scheduled with Celery Beat. The row lock and unique constraint already make conc
 - Two browser tabs refreshing at the very same instant can race on the rotating refresh cookie, and one tab may be signed out. A cross-tab lock (BroadcastChannel) is a possible later fix.
 - Rendering could not be checked visually in the build environment (no browser available). Behaviour is covered by 47 automated tests and an end-to-end run against the real backend through the dev proxy; **please look at the pages in a browser and report anything that looks off.**
 - The frontend is not containerised yet: Docker/Nginx arrive in Phase 10.
+
+## ADR-13: Phase 8a transactions page and shared building blocks
+| Decision | Reason |
+|---|---|
+| Filters, sort and page live in the address bar (`?type=expense&page=2`); invalid values fall back to defaults | A filtered view can be bookmarked or shared, the back button works, and junk in a URL never reaches the API |
+| Any filter change returns to page 1; paging keeps the filters | Page 3 of one result set means nothing in another (tested) |
+| Search is debounced (300 ms); the box updates instantly, the list reloads when typing pauses | No request per keystroke, no laggy typing. Syncing from the URL cannot overwrite what is being typed |
+| Choosing "Expenses" while an income category is selected clears the category | That combination can never match anything |
+| One `<table>` markup that reflows into stacked cards on phones (CSS only) | No duplicated DOM, so screen readers never read a row twice. Sort headers announce `aria-sort` |
+| A page that no longer exists (404) falls back to page 1; deleting the last row of a later page steps back one page | Never strand the user on an empty page |
+| Amounts are typed as text, checked with `validateAmount`, and sent **as the same string** (never a JS number) | Decimal exactness end to end. Comma decimals get an explanation instead of silent misreading |
+| The date defaults to today in the **user's profile timezone**, not the browser's | Matches how the backend decides "this month" |
+| Add/edit dialog is mounted only while open | Every opening starts from fresh state; no stale values |
+| Delete always asks first, shows what will be deleted, and focuses the safe "Cancel" button | Deletion cannot be undone |
+| The `Modal` traps Tab, closes on Escape or a click outside, locks page scroll, and returns focus to what opened it | Standard dialog accessibility. Used by every later page |
+| Categories are loaded once after sign-in (`CategoriesProvider`) and shared | Every page with a category picker reuses them; navigating does not refetch |
+| CSV export sends the current filters (not the page), downloads through a Blob so the Bearer token is used | A plain link cannot send the Authorization header |
+| Toasts confirm saves and report failures (errors stay longer, announced to screen readers) | Feedback for actions whose result is not otherwise visible |
+
+Backend wording fix found while testing against the real API: "An expense category cannot be used for an income transaction."
+
+**Known limits.** The page shows 20 rows per page (the API default; there is no page-size control yet), and there is no min/max amount filter in the UI (the API supports `min_amount`/`max_amount`). Creating a custom category from inside the transaction form arrives with the Settings page.

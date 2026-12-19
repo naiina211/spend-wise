@@ -38,7 +38,7 @@ class RecurringTransactionSerializer(serializers.ModelSerializer):
         category = attrs.get("category", getattr(inst, "category", None))
         rtype = attrs.get("type", getattr(inst, "type", None))
         if category and rtype and category.type != rtype:
-            raise serializers.ValidationError({"category": f"A {category.type} category cannot be used for a {rtype} transaction."})
+            raise serializers.ValidationError({"category": f"An {category.type} category cannot be used for an {rtype} transaction."})
 
         if inst:  # the schedule's identity cannot change; create a new rule instead
             for field in ("type", "frequency", "start_date"):

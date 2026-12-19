@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CategoriesProvider } from "@/context/CategoriesContext";
 import { useUnreadCount } from "@/hooks/useUnreadCount";
 import { titleFor } from "@/routes/nav";
 import { SidebarContent } from "./Sidebar";
@@ -57,9 +58,11 @@ export default function AppShell() {
       <div className={`transition-[padding] duration-200 ${collapsed ? "lg:pl-[68px]" : "lg:pl-64"}`}>
         <Topbar title={titleFor(pathname)} unread={unread} onMenu={() => setDrawer(true)} />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1200px] px-4 py-6 outline-none sm:px-6 lg:px-8">
-          <ErrorBoundary key={pathname}>
-            <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
-          </ErrorBoundary>
+          <CategoriesProvider>
+            <ErrorBoundary key={pathname}>
+              <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
+            </ErrorBoundary>
+          </CategoriesProvider>
         </main>
       </div>
     </div>
