@@ -318,3 +318,12 @@ def test_alerts_triggered_through_the_transactions_api(client, user):
     client.post("/api/v1/transactions/", {"type": "expense", "category": cat("Food").pk, "amount": "85.00",
                                           "description": "Groceries", "date": "2026-03-10"}, format="json")
     assert alerts(user) == ["budget_warning"]
+
+
+def test_duplicate_budget_messages_are_readable(client, user):
+    budget(user, "Food")
+    budget(user, None, "3000")
+    cat_msg = client.post(URL, {"category": cat("Food").pk, "month": "2026-03", "amount": "1"}, format="json").json()["error"]["details"]["non_field_errors"][0]
+    all_msg = client.post(URL, {"month": "2026-03", "amount": "1"}, format="json").json()["error"]["details"]["non_field_errors"][0]
+    assert cat_msg == "A budget for Food already exists for March 2026."
+    assert all_msg == "An overall budget already exists for March 2026."

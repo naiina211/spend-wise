@@ -1,7 +1,7 @@
 # SpendWise
 
 Smart personal finance management: Django REST + PostgreSQL + React.
-**Status: Phase 8a complete (Transactions page).** The backend is feature-complete except ML prediction. See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+**Status: Phase 8b complete (Budgets and Notifications pages).** The backend is feature-complete except ML prediction. See `docs/DESIGN_DECISIONS.md` for architecture decisions.
 
 ## Quick start
 ```bash
@@ -80,4 +80,4 @@ backend/apps/      accounts (custom User); other apps are added phase by phase
 ```
 
 ## Roadmap
-Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics ✅ · 5 recurring ✅ · 6 goals ✅ · 7 frontend foundation ✅ · 8 frontend pages (8a transactions ✅, then budgets, analytics, goals, recurring, notifications, settings) · 9 ML · 10 deploy
+Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics ✅ · 5 recurring ✅ · 6 goals ✅ · 7 frontend foundation ✅ · 8 frontend pages (8a transactions ✅, 8b budgets + notifications ✅, then analytics, goals, recurring, settings) · 9 ML · 10 deploy

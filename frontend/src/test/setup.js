@@ -8,6 +8,8 @@ Object.defineProperty(window, "matchMedia", {
   value: (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }),
 });
 
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

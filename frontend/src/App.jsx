@@ -1,6 +1,6 @@
 import { lazy } from "react";
 import { Route, Routes } from "react-router-dom";
-import { Bell, ChartColumn, Repeat, Settings, Target, Wallet } from "lucide-react";
+import { ChartColumn, Repeat, Settings, Target } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import { ToastProvider } from "@/context/ToastContext";
 import { ProtectedRoute, PublicOnlyRoute } from "@/routes/guards";
@@ -10,6 +10,8 @@ const Login = lazy(() => import("@/pages/Login"));
 const Register = lazy(() => import("@/pages/Register"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Transactions = lazy(() => import("@/pages/transactions/Transactions"));
+const Budgets = lazy(() => import("@/pages/budgets/Budgets"));
+const Notifications = lazy(() => import("@/pages/notifications/Notifications"));
 const ComingSoon = lazy(() => import("@/pages/ComingSoon"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 
@@ -28,11 +30,11 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route index element={<Dashboard />} />
           <Route path="transactions" element={<Transactions />} />
-          <Route path="budgets" element={soon(Wallet, "Budgets", "Set monthly limits and watch how much of each you've used.")} />
+          <Route path="budgets" element={<Budgets />} />
           <Route path="analytics" element={soon(ChartColumn, "Analytics", "Charts of your income, spending and savings over any period.")} />
           <Route path="goals" element={soon(Target, "Savings goals", "Set a target, add contributions and track your progress.")} />
           <Route path="recurring" element={soon(Repeat, "Recurring payments", "Rent, subscriptions and salary that add themselves on schedule.")} />
-          <Route path="notifications" element={soon(Bell, "Notifications", "Budget alerts, goal milestones and monthly summaries.")} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="settings" element={soon(Settings, "Settings", "Your profile, password, currency and categories.")} />
           <Route path="*" element={<NotFound />} />
         </Route>

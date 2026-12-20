@@ -18,5 +18,7 @@ export function useFetch(fetcher, deps = []) {
   }, [...deps, tick]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { ...state, reload };
+  /** Change the loaded data locally (for example to show "read" instantly). The next reload is the truth. */
+  const mutate = useCallback((update) => setState((s) => ({ ...s, data: s.data ? update(s.data) : s.data })), []);
+  return { ...state, reload, mutate };
 }

@@ -53,6 +53,6 @@ class BudgetSerializer(serializers.ModelSerializer):
         if category is not None and category.type != "expense":
             raise serializers.ValidationError({"category": "Budgets can only be set for expense categories."})
         if Budget.objects.filter(user=user, category=category, month=month).exists():
-            what = "this category" if category else "the overall budget"
-            raise serializers.ValidationError(f"A budget for {what} already exists for {month:%Y-%m}.")
+            what = f"A budget for {category.name} already exists" if category else "An overall budget already exists"
+            raise serializers.ValidationError(f"{what} for {month:%B %Y}.")
         return attrs

@@ -15,6 +15,7 @@ import { useToast } from "@/context/ToastContext";
 import { useFetch } from "@/hooks/useFetch";
 import { saveBlob } from "@/utils/download";
 import { formatDate, formatMoney } from "@/utils/format";
+import { notifyNotificationsChanged } from "@/utils/events";
 import { hasActiveFilters, PAGE_SIZE, parseFilters, toApiParams, toSearchParams } from "./filters";
 import { TransactionFilters } from "./TransactionFilters";
 import { TransactionModal } from "./TransactionModal";
@@ -60,6 +61,7 @@ export default function Transactions() {
     setEditing(null);
     toast.success(wasEdit ? "Transaction updated" : "Transaction added");
     reload();
+    notifyNotificationsChanged();
   }
 
   async function confirmDelete() {

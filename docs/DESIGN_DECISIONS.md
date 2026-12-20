@@ -251,3 +251,25 @@ scheduled with Celery Beat. The row lock and unique constraint already make conc
 Backend wording fix found while testing against the real API: "An expense category cannot be used for an income transaction."
 
 **Known limits.** The page shows 20 rows per page (the API default; there is no page-size control yet), and there is no min/max amount filter in the UI (the API supports `min_amount`/`max_amount`). Creating a custom category from inside the transaction form arrives with the Settings page.
+
+## ADR-14: Phase 8b budgets and notifications pages
+| Decision | Reason |
+|---|---|
+| The viewed month is in the address (`?month=2026-03`); no month means the current month **in the user's timezone**; nonsense falls back to it | Shareable and back-button friendly, and consistent with how the backend decides "this month" |
+| Adding a budget always uses the month being viewed | Browsing February and adding a budget must not silently create one for March (tested) |
+| The Add dialog only offers categories without a budget that month, and "overall" only if none exists; the button disables when nothing is left | The duplicate error cannot happen through the UI. The server still enforces it |
+| Editing changes only the amount | A different category or month is a different budget (matches the API) |
+| Status colours and labels come from one shared map (`utils/budget.js`) used by the dashboard and this page | The same budget can never look "on track" in one place and "over budget" in another |
+| The bar stops at 100% but the text keeps going ("111.1% used", "$50.00 over the limit") | A full bar plus words tells the whole story; colour is never the only signal |
+| The planned-vs-spent chart is a lazy chunk (about 118 kB gzipped, from Recharts), shown only when category budgets exist, with a text description and the same figures listed above it | Sign-in and other pages never download it; chart readers are not the only way to get the numbers |
+| Chart numbers are only used to draw bars; tooltips show the API's exact strings | Money is never computed as a float |
+| Saving a transaction or budget tells the sidebar badge to refresh immediately (`utils/events.js`) | Those actions can create alerts; the user should see the badge change without waiting for the minute-long poll |
+| "Mark as read" is optimistic: it shows instantly, and if the server refuses it is put back with a message | Feels immediate without lying about the result |
+| In the Unread view, an item disappears once read | That is what the filter means |
+| "View" links go to the right place (`/budgets?month=` from the alert's own month) and mark the alert read, but only if it was unread | No wasted writes; alerts about February open February |
+| Notifications are grouped by the user's own calendar day (Today, Yesterday, then dates) | A late-evening alert in India is not "yesterday" because UTC says so (unit-tested) |
+| Notification icons and colours come from the type; unread items carry a dot **and** screen-reader text "(unread)" | Not colour alone |
+
+Backend wording fixed after testing against the real API: duplicate budgets now say "A budget for Food already exists for March 2026." / "An overall budget already exists for March 2026."
+
+**Known limits.** There is no way to copy last month's budgets forward yet; the chart shows category budgets only (the overall budget is the card above it); notification history has no delete.

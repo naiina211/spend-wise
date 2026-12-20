@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useFetch } from "@/hooks/useFetch";
+import { BUDGET_STATUS } from "@/utils/budget";
 import { formatMoney, formatMonth, formatMonthName, formatPercent } from "@/utils/format";
 
 const TONE_TEXT = { positive: "text-positive", warning: "text-warning", neutral: "text-ink-faint" };
@@ -39,12 +40,6 @@ const SEVERITY = {
   positive: { icon: CircleCheck, color: "text-positive" },
   info: { icon: Lightbulb, color: "text-ink-faint" },
 };
-const BUDGET = {
-  ok: { label: "On track", tone: "positive", bar: "brand" },
-  warning: { label: "Close to the limit", tone: "warning", bar: "warning" },
-  exceeded: { label: "Over budget", tone: "danger", bar: "danger" },
-};
-
 function BudgetCard({ budget, currency }) {
   const overall = budget.overall;
   if (!overall) {
@@ -56,7 +51,7 @@ function BudgetCard({ budget, currency }) {
       </Card>
     );
   }
-  const s = BUDGET[overall.status];
+  const s = BUDGET_STATUS[overall.status];
   const left = Number(overall.remaining) >= 0;
   const flagged = budget.categories_exceeded + budget.categories_at_risk;
   return (
