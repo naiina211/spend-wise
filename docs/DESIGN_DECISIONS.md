@@ -273,3 +273,24 @@ Backend wording fix found while testing against the real API: "An expense catego
 Backend wording fixed after testing against the real API: duplicate budgets now say "A budget for Food already exists for March 2026." / "An overall budget already exists for March 2026."
 
 **Known limits.** There is no way to copy last month's budgets forward yet; the chart shows category budgets only (the overall budget is the card above it); notification history has no delete.
+
+## ADR-15: Phase 8c analytics page
+| Decision | Reason |
+|---|---|
+| The period lives in the address (`?range=3m`, or `?range=custom&from=..&to=..`); presets are 3 months, 6 months (default), 12 months and this year, plus custom | Shareable, back-button friendly; junk falls back to the default |
+| A preset sends **explicit dates** (first day of the month N-1 months back, through today in the user's timezone) | The page always knows, and shows, exactly what period it displays. Checked against the real API: 3 / 6 / 12 monthly rows |
+| Custom periods are validated in the page (both dates real, start <= end, at most 1830 days) and only valid ones reach the API | The limits match the server's exactly (verified at 1830 accepted / 1831 rejected); no request is wasted on a guaranteed 400 |
+| Each chart card loads, fails and retries **independently**; a failing endpoint never blanks the page (tested) | Six requests per period; one slow or broken one must not hide the rest |
+| Headline totals are summed in **whole cents (BigInt)**, not floats; the savings rate rounds half away from zero like the backend | The KPI can never disagree with the savings table (the first version truncated and showed 32.2% where the table said 32.3%) |
+| Every chart has a "Show data as a table" alternative, a text description for assistive tech, and the key facts also exist as text (category list, month-over-month table, totals) | No information lives only inside a picture; colour is never the only signal |
+| "Spending by category" is a donut **plus** a list; "Month over month" is a table with direction and size, not another bar chart | Both answer their question better as text, and avoid repeating the income/spending chart |
+| Colours: green for income and saved, indigo for spending, rose for overspent months | Same meaning on every card |
+| Insights shown are for the month the period ends in | Insights are monthly rules on the server; ending a period in March should explain March |
+| First and last months count only the days inside the period (stated on the page) | The backend counts exactly the chosen dates; the page says so instead of letting a partial month look like a drop |
+| All charts share one lazy module (about 18 kB gzipped) on top of the charting library chunk | Downloaded once, only when Analytics or Budgets is opened |
+| The insights panel is now a shared component used by the dashboard and this page | One wording and look for the same facts |
+| `Export report` downloads the CSV for the period on screen, via a Blob so the access token is sent | Same approach as the transaction export |
+
+**Not on this page (by design):** the expense-prediction card. It needs the ML module (Phase 9) and will be added there; a stand-in would show nothing real.
+
+**Known limits.** Sparse data produces sparse charts (a donut with one category, a single weekly point). There is no comparison against the same period last year.

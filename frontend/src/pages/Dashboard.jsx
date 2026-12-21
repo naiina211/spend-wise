@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
-import { CircleAlert, CircleCheck, Inbox, Lightbulb, RefreshCw, TriangleAlert } from "lucide-react";
+import { Inbox, RefreshCw } from "lucide-react";
 import { fetchDashboard } from "@/api/dashboard";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { InsightsCard } from "@/components/InsightsCard";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useFetch } from "@/hooks/useFetch";
@@ -34,12 +35,6 @@ function versus(block, previousMonth, upIsGood) {
   return { text: `${formatPercent(change, { signed: true })} vs ${prev}`, tone: good ? "positive" : "warning" };
 }
 
-const SEVERITY = {
-  danger: { icon: CircleAlert, color: "text-danger" },
-  warning: { icon: TriangleAlert, color: "text-warning" },
-  positive: { icon: CircleCheck, color: "text-positive" },
-  info: { icon: Lightbulb, color: "text-ink-faint" },
-};
 function BudgetCard({ budget, currency }) {
   const overall = budget.overall;
   if (!overall) {
@@ -68,29 +63,6 @@ function BudgetCard({ budget, currency }) {
       </p>
       {flagged > 0 && (
         <p className="mt-1 text-[13px] text-warning">{flagged} category {flagged === 1 ? "budget needs" : "budgets need"} attention.</p>
-      )}
-    </Card>
-  );
-}
-
-function Insights({ insights }) {
-  return (
-    <Card className="p-5">
-      <h2 className="text-sm font-semibold text-ink">What stands out</h2>
-      {insights.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-soft">Add a few transactions and we'll point out patterns here.</p>
-      ) : (
-        <ul className="mt-3 space-y-3">
-          {insights.map((item) => {
-            const { icon: Icon, color } = SEVERITY[item.severity] ?? SEVERITY.info;
-            return (
-              <li key={item.id} className="flex items-start gap-3">
-                <Icon className={`mt-0.5 size-4 shrink-0 ${color}`} aria-hidden="true" />
-                <p className="text-sm text-ink">{item.message}</p>
-              </li>
-            );
-          })}
-        </ul>
       )}
     </Card>
   );
@@ -147,7 +119,7 @@ export default function Dashboard() {
                 <Link to="/transactions" className={buttonClass()}>Add a transaction</Link>
               </EmptyState>
             </Card>
-          ) : <Insights insights={data.insights} />}
+          ) : <InsightsCard insights={data.insights} />}
         </div>
       </div>
     </div>
