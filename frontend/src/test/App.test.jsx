@@ -62,11 +62,13 @@ describe("route protection", () => {
   it("takes you to the page you wanted after you sign in", async () => {
     server({ session: false });
     mock.onPost("/auth/login/").reply(200, { access: "A2", user: USER });
-    renderApp("/goals");
+    mock.onGet("/categories/").reply(200, []);
+    mock.onGet("/notifications/").reply(200, { count: 0, next: null, previous: null, results: [] });
+    renderApp("/notifications");
     await userEvent.type(await screen.findByLabelText("Email"), "jane@example.com");
     await userEvent.type(screen.getByLabelText("Password"), "S3cure-pass-123!");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByText("Savings goals is on its way")).toBeInTheDocument();
+    expect(await screen.findByText("You're all caught up")).toBeInTheDocument();       // landed on the page that was asked for, not the dashboard
   });
 
   it("keeps signed-in users away from the sign-in page", async () => {

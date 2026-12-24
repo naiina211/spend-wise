@@ -1,6 +1,6 @@
 import { lazy } from "react";
 import { Route, Routes } from "react-router-dom";
-import { Repeat, Settings, Target } from "lucide-react";
+import { Settings } from "lucide-react";
 import AppShell from "@/components/layout/AppShell";
 import { ToastProvider } from "@/context/ToastContext";
 import { ProtectedRoute, PublicOnlyRoute } from "@/routes/guards";
@@ -12,6 +12,8 @@ const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Transactions = lazy(() => import("@/pages/transactions/Transactions"));
 const Budgets = lazy(() => import("@/pages/budgets/Budgets"));
 const Analytics = lazy(() => import("@/pages/analytics/Analytics"));
+const Goals = lazy(() => import("@/pages/goals/Goals"));
+const Recurring = lazy(() => import("@/pages/recurring/Recurring"));
 const Notifications = lazy(() => import("@/pages/notifications/Notifications"));
 const ComingSoon = lazy(() => import("@/pages/ComingSoon"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
@@ -33,8 +35,8 @@ export default function App() {
           <Route path="transactions" element={<Transactions />} />
           <Route path="budgets" element={<Budgets />} />
           <Route path="analytics" element={<Analytics />} />
-          <Route path="goals" element={soon(Target, "Savings goals", "Set a target, add contributions and track your progress.")} />
-          <Route path="recurring" element={soon(Repeat, "Recurring payments", "Rent, subscriptions and salary that add themselves on schedule.")} />
+          <Route path="goals" element={<Goals />} />
+          <Route path="recurring" element={<Recurring />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="settings" element={soon(Settings, "Settings", "Your profile, password, currency and categories.")} />
           <Route path="*" element={<NotFound />} />

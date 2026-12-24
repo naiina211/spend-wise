@@ -8,3 +8,11 @@ export const PAYMENT_METHODS = [
   { value: "other", label: "Other" },
 ];
 export const paymentLabel = (value) => PAYMENT_METHODS.find((m) => m.value === value)?.label ?? value;
+
+export const FREQUENCIES = [
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "yearly", label: "Yearly" },
+];
+export const frequencyLabel = (value) => FREQUENCIES.find((f) => f.value === value)?.label ?? value;

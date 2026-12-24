@@ -294,3 +294,37 @@ Backend wording fixed after testing against the real API: duplicate budgets now 
 **Not on this page (by design):** the expense-prediction card. It needs the ML module (Phase 9) and will be added there; a stand-in would show nothing real.
 
 **Known limits.** Sparse data produces sparse charts (a donut with one category, a single weekly point). There is no comparison against the same period last year.
+
+## Addendum (after Phase 8c): dates must not depend on the machine's timezone
+A test failed on a machine whose timezone is far ahead of UTC (+14 h). The cause was a real inconsistency, not just a fragile test: `timeAgo` printed dates older than a week in the **browser's** timezone, while the day headings used the user's **profile** timezone, so a late-evening alert could be filed under one date and stamped with another.
+- `timeAgo(iso, now, timeZone)` now formats in the profile timezone (the notification tooltip does too).
+- Its test passes explicit timezones instead of relying on the machine's.
+- CI now runs the whole frontend suite under `Pacific/Kiritimati` (UTC+14) and `Pacific/Pago_Pago` (UTC-11) as well as the default, and a local sweep of 17 timezones passes.
+
+## ADR-16: Phase 8d savings goals and recurring payments pages
+**Savings goals**
+| Decision | Reason |
+|---|---|
+| One card per goal: a progress ring (percent rounded **down**), saved of target, what is left, the deadline, and the monthly amount needed | The ring and the number say the same thing; 99.9% can never read as 100% (unit-tested) |
+| Status comes from the server (`completed`, `overdue`, `active`) and the pace flag: Reached, Overdue, On track, Behind schedule or No deadline | One rule, defined once in the backend, shown in words as well as colour |
+| Adding a contribution updates the card **at once** from the server's response (`{contribution, goal}`), then re-syncs the list and the totals | Feels instant; the server stays the source of truth |
+| Reaching a goal shows a congratulation and refreshes the unread badge (the server creates a "goal reached" alert) | The user sees the reward and the alert without waiting |
+| Contribution dates cannot be in the future (page and server both enforce it); the date defaults to today in the user's timezone | Matches the backend rule; "today" means the user's today |
+| Removing a contribution is confirmed **inline** (a "Remove this?" row), not with a second dialog on top of the history dialog | Stacked dialogs fight over focus; this stays simple and keyboard-friendly |
+| Editing an overdue goal does not complain about its unchanged past date | The server allows it; the page must not be stricter and trap people |
+| The summary (saved across all goals, counts, overall bar) is computed by the server; the page only adds the percentage using exact cent maths | Same figure everywhere |
+
+**Recurring payments**
+| Decision | Reason |
+|---|---|
+| A list of rows (what, how often, next due in words such as "in 5 days", amount, status), not another table | Each rule is a small story, and rows wrap cleanly on phones |
+| "Paused or ended" is one filter value (`is_active=false`) | The API treats both as inactive; the row badge tells them apart |
+| An **ended** payment offers no Pause/Resume; a refused resume shows the server's reason | The page never invites an action that cannot work, and never hides why one failed |
+| Type, frequency and start date are shown but not editable, with an explanation; edits send only the fields that can change | Matches the API (they would rewrite history); verified against the real server |
+| Adding one that starts today or earlier says "the payments already due were added to your transactions" | The server generates them immediately, and the user should not be surprised to find transactions appear |
+| Resuming and adding refresh the unread badge | Either can add a payment and trigger budget alerts at once |
+| Deleting explains that transactions already created stay | That is what the backend does (tested end to end) |
+
+**Test hygiene found along the way.** A sign-in redirect test used a still-placeholder page as its target, so it broke every time a page became real. It now targets a real page. And a fake server that did not remember changes made a correct "update then re-sync" look broken; the fakes now behave like the real server.
+
+**Known limits.** The goal cards have no drag-to-reorder or manual ordering (they follow the server's order: soonest deadline first). Recurring payments cannot be edited from the transactions list that they created. Settings is the last page still to come.
