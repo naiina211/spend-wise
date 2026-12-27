@@ -15,7 +15,7 @@ def api_exception_handler(exc, context):
         detail = response.data.get("detail") if isinstance(response.data, dict) else None
         code = getattr(getattr(exc, "detail", None), "code", None) or _default_code(response.status_code)
         message = str(detail) if detail else "Request failed."
-        details = None
+        details = getattr(exc, "extra", None)   # an exception may carry machine-readable facts (e.g. how many rows block a delete)
 
     response.data = {"error": {"code": code, "message": message, "details": details}}
     return response

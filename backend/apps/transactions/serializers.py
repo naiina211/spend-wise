@@ -31,7 +31,7 @@ class CategorySerializer(serializers.ModelSerializer):
         if self.instance:
             clash = clash.exclude(pk=self.instance.pk)
         if clash.exists():
-            raise serializers.ValidationError({"name": f"A {ctype} category named '{name}' already exists."})
+            raise serializers.ValidationError({"name": f"An {ctype} category named '{name}' already exists."})
         return attrs
 
 

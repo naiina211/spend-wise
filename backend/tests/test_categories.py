@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from apps.transactions.models import Category, Transaction
@@ -126,3 +128,62 @@ def test_reassign_target_must_be_valid(client, user, other_user, bad):
     res = client.delete(f"{URL}{cat.pk}/?reassign_to={target}")
     assert res.status_code == 400
     assert Category.objects.filter(pk=cat.pk).exists() and Transaction.objects.filter(category=cat).exists()
+
+
+# ---- a category used by recurring payments (regression: this used to be an unhandled 500) ----
+def make_rule(user, category, description="Insurance"):
+    from apps.recurring.models import RecurringTransaction
+    return RecurringTransaction.objects.create(user=user, category=category, type="expense", amount="9.00", description=description,
+                                               frequency="monthly", start_date=date(2027, 6, 1))
+
+
+def test_conflict_reports_how_many_transactions_and_recurring_payments_use_it(client, user):
+    cat = Category.objects.create(user=user, name="Pets", type="expense")
+    make_tx(user, cat)
+    make_tx(user, cat)
+    make_rule(user, cat)
+    err = client.delete(f"{URL}{cat.pk}/").json()["error"]
+    assert err["code"] == "category_in_use" and "reassign_to" in err["message"]
+    assert err["details"] == {"transactions": 2, "recurring": 1}
+
+
+def test_a_category_used_only_by_a_recurring_payment_is_also_protected(client, user):
+    cat = Category.objects.create(user=user, name="Pets", type="expense")
+    make_rule(user, cat)
+    res = client.delete(f"{URL}{cat.pk}/")
+    assert res.status_code == 409 and res.json()["error"]["details"] == {"transactions": 0, "recurring": 1}
+    assert Category.objects.filter(pk=cat.pk).exists()
+
+
+def test_reassign_moves_transactions_and_recurring_payments_then_deletes(client, user):
+    from apps.recurring.models import RecurringTransaction
+    cat = Category.objects.create(user=user, name="Pets", type="expense")
+    make_tx(user, cat)
+    rule = make_rule(user, cat)
+    target = system("Others")
+    res = client.delete(f"{URL}{cat.pk}/?reassign_to={target.pk}")
+    assert res.status_code == 204                                            # not a 500
+    assert not Category.objects.filter(pk=cat.pk).exists()
+    assert Transaction.objects.get(user=user).category == target
+    assert RecurringTransaction.objects.get(pk=rule.pk).category == target
+
+
+def test_reassign_works_when_only_a_recurring_payment_uses_the_category(client, user):
+    from apps.recurring.models import RecurringTransaction
+    cat = Category.objects.create(user=user, name="Pets", type="expense")
+    rule = make_rule(user, cat)
+    assert client.delete(f"{URL}{cat.pk}/?reassign_to={system('Others').pk}").status_code == 204
+    assert RecurringTransaction.objects.get(pk=rule.pk).category == system("Others")
+
+
+def test_deleting_a_category_also_removes_its_budget(client, user):
+    from apps.budgets.models import Budget
+    cat = Category.objects.create(user=user, name="Pets", type="expense")
+    Budget.objects.create(user=user, category=cat, month="2026-03-01", amount="50.00")
+    assert client.delete(f"{URL}{cat.pk}/").status_code == 204
+    assert not Budget.objects.filter(user=user).exists()
+
+
+def test_errors_without_extra_facts_still_have_null_details(client):
+    res = client.get(f"{URL}999999/")
+    assert res.status_code == 404 and res.json()["error"]["details"] is None

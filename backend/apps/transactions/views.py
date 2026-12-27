@@ -19,6 +19,10 @@ class Conflict(APIException):
     default_code = "conflict"
     default_detail = "Conflict."
 
+    def __init__(self, detail=None, code=None, extra=None):
+        super().__init__(detail, code)
+        self.extra = extra   # surfaced to clients as error.details
+
 
 class CategoryViewSet(viewsets.ModelViewSet):
     """System categories are visible but read-only; custom ones are private to their owner."""
@@ -42,27 +46,33 @@ class CategoryViewSet(viewsets.ModelViewSet):
         self._require_custom(serializer.instance)
         serializer.save()
 
-    @extend_schema(parameters=[OpenApiParameter("reassign_to", int, description="Move this category's transactions here first")])
+    @extend_schema(parameters=[OpenApiParameter("reassign_to", int, description="Move this category's transactions and recurring payments here first")])
     def destroy(self, request, *args, **kwargs):
         category = self.get_object()
         self._require_custom(category)
-        count = category.transactions.count()
-        if count:
-            target_id = request.query_params.get("reassign_to")
-            if not target_id:
-                raise Conflict(f"This category is used by {count} transaction(s). "
-                               "Pass ?reassign_to=<category id> to move them first.", code="category_in_use")
-            target = visible_categories(request.user).filter(pk=target_id if str(target_id).isdigit() else 0).first()
-            if target is None or target.pk == category.pk or target.type != category.type:
-                raise ValidationError({"reassign_to": "Choose a different category of the same type."})
-            with db_transaction.atomic():
-                category.transactions.update(category=target)
+        used = {"transactions": category.transactions.count(), "recurring": category.recurring_transactions.count()}
+        if not (used["transactions"] or used["recurring"]):
+            try:
                 category.delete()
+            except ProtectedError:  # something was added concurrently
+                raise Conflict("This category is in use.", code="category_in_use", extra=used)
             return Response(status=status.HTTP_204_NO_CONTENT)
+
+        target_id = request.query_params.get("reassign_to")
+        if not target_id:
+            raise Conflict(f"This category is used by {used['transactions']} transaction(s) and {used['recurring']} recurring payment(s). "
+                           "Pass ?reassign_to=<category id> to move them first.", code="category_in_use", extra=used)
+        target = visible_categories(request.user).filter(pk=target_id if str(target_id).isdigit() else 0).first()
+        if target is None or target.pk == category.pk or target.type != category.type:
+            raise ValidationError({"reassign_to": "Choose a different category of the same type."})
         try:
-            category.delete()
-        except ProtectedError:  # a transaction was added concurrently
-            raise Conflict("This category is in use.", code="category_in_use")
+            with db_transaction.atomic():
+                # Everything that points at this category moves with it, or the database (rightly) refuses the delete.
+                category.transactions.update(category=target)
+                category.recurring_transactions.update(category=target)
+                category.delete()   # budgets set for this category go with it
+        except ProtectedError:
+            raise Conflict("This category is in use.", code="category_in_use", extra=used)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

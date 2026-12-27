@@ -328,3 +328,30 @@ A test failed on a machine whose timezone is far ahead of UTC (+14 h). The cause
 **Test hygiene found along the way.** A sign-in redirect test used a still-placeholder page as its target, so it broke every time a page became real. It now targets a real page. And a fake server that did not remember changes made a correct "update then re-sync" look broken; the fakes now behave like the real server.
 
 **Known limits.** The goal cards have no drag-to-reorder or manual ordering (they follow the server's order: soonest deadline first). Recurring payments cannot be edited from the transactions list that they created. Settings is the last page still to come.
+
+## ADR-17: Phase 8e settings page
+The page has three sections, chosen by `?tab=` (Profile by default; an unknown value falls back to it): **Profile**, **Password** and **Categories**.
+
+| Decision | Reason |
+|---|---|
+| Profile saves name, currency and timezone together; "Save changes" stays disabled until something differs | No accidental empty saves; after saving, the whole app uses the new values immediately (the signed-in user is updated, not just the form) |
+| Email is shown, not editable | It is the sign-in identity; the API does not change it |
+| The currency note says it does **not convert** recorded amounts | Changing the label of money is not the same as converting it; users must not assume otherwise |
+| Timezones are grouped by region, always include the user's current value, and offer "Use this device's timezone" only when it differs | A 400-entry list is unusable flat; one click is the common case |
+| **Old timezone names are translated** (`Asia/Calcutta` becomes `Asia/Kolkata`, and 17 more) | Found by a failing test: browsers still list 18 old names that the server refuses. An Indian user's own device reported `Asia/Calcutta`, so picking it or clicking "Use this device's timezone" would have failed. Every target was checked against the server's zone database |
+| The backend now pins the `tzdata` package | Debian/Ubuntu ship legacy names separately; without the package some are rejected and, worse, `current_month` would silently fall back to UTC. A backend test fails if the package is removed (verified) |
+| Password change: current + new + confirm, checked in the page first; the new access token replaces the old one at once | This device stays signed in. The accurate promise is "other devices are signed out within 10 minutes": their refresh tokens are revoked at once, but a short-lived access token can still work until it expires (observed on the real API), so the wording says so |
+| Categories: defaults are listed and badged but offer no edit or delete; custom ones can be added, renamed, recoloured and deleted; type is fixed after creation | Matches the API rules (defaults are read-only, type is immutable because transactions depend on it) |
+| Colours come from a named palette of radio swatches (plus "Current colour" if one was set elsewhere) | Keyboard and screen-reader friendly; free hex input invites invalid values. Icons are not user-selectable yet (the app shows colour dots) |
+| **Deleting a category is two steps**: confirm; if the server answers 409 `category_in_use`, show how many transactions and recurring payments use it and ask where to move them; "Move and delete" stays disabled until a same-type target is chosen | Nothing is ever lost or misfiled silently. The counts come from the server's 409 (`error.details`), so there is no pre-check race |
+| After any category change the shared category list reloads | Every picker in the app updates |
+
+**Backend fixes found while building this page**
+- Deleting a category used by a **recurring payment** returned an unhandled **500** when moving its transactions (the rule still pointed at it, and the database refused the delete). The server now moves recurring payments along with transactions, and a category used only by a recurring payment is protected like any other. The 409 carries `{"transactions": n, "recurring": m}`. Regression tests fail on the old code (verified).
+- Error responses can now carry machine-readable facts (`error.details`) from the exception (`exc.extra`); other errors keep `details: null`.
+- Wording: "An expense category named 'Food' already exists."
+
+**Known limits.** Categories cannot be reordered or given icons. The password page cannot list or end individual sessions. Budgets set for a deleted category are deleted with it, which the dialog says.
+
+---
+**Phase 8 (all frontend pages) is complete.** Remaining: Phase 9 (expense prediction with Pandas and scikit-learn, and its card on the Analytics page) and Phase 10 (Docker for the frontend, Nginx and HTTPS, AWS deployment, final documentation and diagram).

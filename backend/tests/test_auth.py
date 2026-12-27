@@ -216,3 +216,23 @@ class TestChangePassword:
         assert laptop.post(f"{API}/refresh/", **csrf_header(laptop)).status_code == 401
         # ...but the phone stays signed in with its new cookie.
         assert phone.post(f"{API}/refresh/", **csrf_header(phone)).status_code == 200
+
+
+@pytest.mark.django_db
+class TestTimezoneNames:
+    """Browsers report some zones by old names (India is "Asia/Calcutta"). Both spellings must work, which needs the
+    `tzdata` package: the operating system's own timezone data may leave the old names out."""
+
+    @pytest.mark.parametrize("name", ["Asia/Kolkata", "Asia/Calcutta", "Europe/Kyiv", "Europe/Kiev", "Asia/Katmandu", "Pacific/Auckland"])
+    def test_current_and_legacy_names_are_accepted(self, api_client, user, name):
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {api_client.post(f'{API}/login/', {'email': user.email, 'password': PASSWORD}, format='json').json()['access']}")
+        res = api_client.patch(f"{API}/me/", {"profile": {"timezone": name}}, format="json")
+        assert res.status_code == 200 and res.json()["profile"]["timezone"] == name
+
+    def test_a_saved_legacy_name_still_resolves_to_the_users_local_month(self, user):
+        from datetime import datetime, timezone as dt_tz
+        from apps.budgets.services import current_month
+        user.profile.timezone = "Asia/Calcutta"
+        user.profile.save()
+        late_utc = datetime(2026, 3, 31, 20, 0, tzinfo=dt_tz.utc)          # already April 1st in India
+        assert current_month(user, late_utc).isoformat() == "2026-04-01"      # would silently be March if the zone failed to load
