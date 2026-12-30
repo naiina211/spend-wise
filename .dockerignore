@@ -1,0 +1,8 @@
+# Build context for frontend/Dockerfile (the repository root). The backend image has its own context.
+*
+!frontend
+!nginx
+**/node_modules
+**/dist
+**/.env*
+**/.DS_Store

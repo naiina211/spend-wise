@@ -25,4 +25,8 @@ RUN DJANGO_SECRET_KEY=build-only DATABASE_URL=sqlite:////tmp/b.db DJANGO_ALLOWED
 USER app
 EXPOSE 8000
 # Migrations run as an explicit deploy step, not on every container start (safe with >1 replica).
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--access-logfile", "-"]
+# WEB_CONCURRENCY (read by gunicorn) sets the number of workers. --preload loads pandas and scikit-learn once and shares
+# that memory between them. One maths thread each: the forecasts are tiny, and extra threads only compete.
+ENV WEB_CONCURRENCY=3 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--preload", "--timeout", "60", \
+     "--max-requests", "2000", "--max-requests-jitter", "200", "--worker-tmp-dir", "/dev/shm", "--access-logfile", "-"]

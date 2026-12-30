@@ -6,16 +6,7 @@
     <meta name="description" content="SpendWise: see where your money goes and plan what comes next." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>SpendWise</title>
-    <script>
-      // Apply the saved theme before first paint so dark-mode users never see a white flash.
-      (function () {
-        try {
-          var saved = localStorage.getItem("spendwise-theme") || "system";
-          var dark = saved === "dark" || (saved === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-          if (dark) document.documentElement.classList.add("dark");
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

@@ -8,3 +8,7 @@ dist/
 staticfiles/
 *.sqlite3
 .DS_Store
+
+# Production server
+backups/
+cron.log

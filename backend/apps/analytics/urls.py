@@ -10,5 +10,6 @@ urlpatterns = [
     path("analytics/weekly-trend/", views.WeeklyTrendView.as_view(), name="analytics-weekly-trend"),
     path("analytics/monthly-comparison/", views.MonthlyComparisonView.as_view(), name="analytics-monthly-comparison"),
     path("analytics/savings-trend/", views.SavingsTrendView.as_view(), name="analytics-savings-trend"),
+    path("analytics/prediction/", views.PredictionView.as_view(), name="analytics-prediction"),
     path("analytics/report/export/", views.ReportExportView.as_view(), name="analytics-report-export"),
 ]

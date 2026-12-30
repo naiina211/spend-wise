@@ -17,6 +17,7 @@ from common.timeutils import add_months, user_today
 
 from . import services
 from .insights import build_insights
+from .prediction import build_prediction
 from .serializers import CategoryBreakdownParams, DateRangeSerializer
 
 RANGE_PARAMS = [OpenApiParameter("date_from", OpenApiTypes.DATE), OpenApiParameter("date_to", OpenApiTypes.DATE)]
@@ -194,3 +195,15 @@ class ReportExportView(APIView):
         response = HttpResponse(out.getvalue(), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="spendwise-report-{start.isoformat()}-to-{end.isoformat()}.csv"'
         return response
+
+
+@extend_schema(responses=OpenApiTypes.OBJECT)
+class PredictionView(APIView):
+    """Expected spending for the current month, with how well the method did on past months (a backtest).
+
+    Always HTTP 200. `status` is "ok", or "insufficient_data" with a reason, how many months the user has and
+    how many are needed: no forecast is ever made from too little or out-of-date history.
+    """
+
+    def get(self, request):
+        return Response(build_prediction(request.user))

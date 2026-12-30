@@ -1,83 +1,110 @@
 # SpendWise
 
-Smart personal finance management: Django REST + PostgreSQL + React.
-**Status: Phase 8 complete (all frontend pages).** The backend is feature-complete except ML prediction. See `docs/DESIGN_DECISIONS.md` for architecture decisions.
+[![CI](https://github.com/naiina211/spend-wise/actions/workflows/ci.yml/badge.svg)](https://github.com/naiina211/spend-wise/actions/workflows/ci.yml)
 
-## Quick start
-```bash
-cp .env.example .env                       # then set DJANGO_SECRET_KEY and POSTGRES_PASSWORD (and the same password in DATABASE_URL)
-python3 -c "import secrets; print(secrets.token_urlsafe(50))"   # use this for DJANGO_SECRET_KEY
-make up                                    # builds and starts db + backend
-curl http://localhost:8000/api/v1/health/  # {"status":"ok","database":"up"}
+A personal finance web app: record income and expenses, set monthly budgets, save towards goals, and see an honest estimate of this month's spending.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+## Features
+- **Transactions**: search, filters, sorting, custom categories, CSV export
+- **Budgets**: overall and per category, with alerts at 80% and 100%
+- **Recurring payments**: daily to yearly, never created twice, correct at month ends and in every timezone
+- **Savings goals**: contributions, monthly amount needed, on track or behind
+- **Dashboard and analytics**: trends, category breakdown, rule-based insights, CSV report
+- **Spending estimate**: four forecasting methods compete on your own past months, and the page shows how far off the winner usually was
+- **Details**: light and dark themes, phone to desktop, keyboard and screen-reader support, 11 currencies
+
+| Analytics (dark) | Budgets on a phone |
+|---|---|
+| ![Analytics in dark mode](docs/screenshots/analytics-dark.png) | <img src="docs/screenshots/budgets-phone.png" alt="Budgets on a phone" width="280"> |
+
+![Spending estimate](docs/screenshots/estimate.png)
+
+![Transactions](docs/screenshots/transactions.png)
+
+## Tech stack
+| Part | Built with |
+|---|---|
+| Backend | Python 3.12, Django 5, Django REST Framework, SimpleJWT, drf-spectacular |
+| Database | PostgreSQL 16 |
+| Forecasting | pandas, scikit-learn |
+| Frontend | React 19, Vite, Tailwind CSS 4, React Router, Recharts |
+| Tests | pytest, Vitest, Testing Library |
+| Production | Docker Compose, Nginx, Gunicorn, Let's Encrypt, GitHub Actions |
+
+## Architecture
+```mermaid
+flowchart LR
+    B["Browser<br/>React app"] -->|"HTTPS, one origin"| N
+    subgraph server["One server, Docker Compose"]
+        N["Nginx<br/>TLS, security headers,<br/>built React app"] -->|"/api, /admin"| D["Django REST<br/>Gunicorn"]
+        D --> P[("PostgreSQL 16")]
+        D --- M["ml/ package<br/>pandas, scikit-learn"]
+        J["cron"] -->|"recurring payments,<br/>summaries, backups"| D
+        C["certbot"] -.->|"certificates"| N
+    end
+    P -.->|"nightly dump"| S["S3 (optional)"]
 ```
-Swagger UI: http://localhost:8000/api/docs/
 
-Create an admin user: `docker compose exec backend python manage.py createsuperuser`
+Some choices worth a look, all explained in [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md):
+- **Sign-in**: a 10-minute access token kept only in memory, and a rotating refresh token in an HttpOnly cookie with CSRF protection
+- **Isolation**: every query is limited to the signed-in user, and someone else's data is a 404
+- **Money**: `Decimal` in Python, strings in JSON, whole cents in the browser. Never floating point
+- **Recurring payments**: row locks and a database constraint make duplicates impossible, tested with parallel workers
+- **Forecasting**: walk-forward backtesting without leakage, and no number at all when there is too little data
 
-## Auth API (Phase 1)
-`POST /api/v1/auth/register|login|refresh|logout`, `GET /api/v1/auth/csrf`, `GET|PATCH /api/v1/auth/me`, `POST /api/v1/auth/change-password`.
-Access token goes in the `Authorization: Bearer` header; the refresh token is an HttpOnly cookie. Try it in Swagger (`/api/docs/`).
-
-## Categories and transactions API (Phase 2)
-- `GET/POST /api/v1/categories/` (`?type=`), `PATCH/DELETE /api/v1/categories/{id}/` (`DELETE ...?reassign_to=<id>` when in use)
-- `GET/POST /api/v1/transactions/`, `GET/PATCH/DELETE /api/v1/transactions/{id}/`
-- List params: `search`, `type`, `category`, `payment_method`, `date_from`, `date_to`, `min_amount`, `max_amount`, `ordering` (`date`, `amount`, `created_at`, prefix `-` to reverse), `page`, `page_size`
-- `GET /api/v1/transactions/export/` streams a CSV and accepts the same filters
-
-## Budgets and notifications API (Phase 3)
-- `GET/POST /api/v1/budgets/` (`?month=YYYY-MM`), `PATCH/DELETE /api/v1/budgets/{id}/` (only the amount can change)
-- `GET /api/v1/budgets/summary/?month=YYYY-MM`: planned vs actual, overall plus per category, with `ok | warning | exceeded` status
-- `GET /api/v1/notifications/` (`?is_read=`, `?type=`), `POST .../{id}/read/`, `POST .../read-all/`, `GET .../unread-count/`
-- Alerts at 80% and 100% of a budget are created automatically when expenses are saved, once per budget per month.
-
-## Dashboard and analytics API (Phase 4)
-- `GET /api/v1/dashboard/summary/?month=YYYY-MM`: income, expenses, balance, savings %, budget utilisation, month-over-month comparison, top categories, recent transactions, top insights
-- `GET /api/v1/insights/` (`?month=`, `?limit=`)
-- `GET /api/v1/analytics/` + `income-vs-expense | category-breakdown | weekly-trend | monthly-comparison | savings-trend` (all take `date_from`, `date_to`; `category-breakdown` also takes `type`, `limit`)
-- `GET /api/v1/analytics/report/export/`: CSV financial report
-
-## Recurring transactions API (Phase 5)
-- `GET/POST /api/v1/recurring/` (`?is_active=`, `?type=`, `?frequency=`, `?search=`), `GET/PATCH/DELETE /api/v1/recurring/{id}/`
-- `POST /api/v1/recurring/{id}/pause/` and `.../resume/`
-- Frequencies: daily, weekly, monthly, yearly. Rules starting today or in the past create their transactions immediately.
-- `python manage.py generate_recurring` creates everything that is due. Run it daily from cron; it is safe to run repeatedly.
-
-## Savings goals API (Phase 6)
-- `GET/POST /api/v1/goals/` (`?status=active|completed|overdue`), `GET/PATCH/DELETE /api/v1/goals/{id}/`, `GET /api/v1/goals/summary/`
-- `GET/POST /api/v1/goals/{id}/contributions/`, `DELETE /api/v1/goals/{id}/contributions/{contribution_id}/`
-- Each goal reports `saved_amount`, `remaining_amount`, `percent_complete`, `status`, `days_left`, `required_monthly` and `on_track`, all derived from its contributions.
-
-## Demo data
+## Run it locally
+You need Docker and Node.js 20 or newer.
 ```bash
-docker compose exec backend python manage.py seed_demo          # demo@spendwise.app / DemoPass123!
-docker compose exec backend python manage.py seed_demo --reset  # regenerate
-docker compose exec backend python manage.py send_monthly_summaries
-```
-`seed_demo` creates 12 months of realistic transactions and budgets (development only; refuses to run when `DEBUG` is off).
+cp .env.example .env
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"      # use as DJANGO_SECRET_KEY in .env
+# Also set POSTGRES_PASSWORD in .env, and the same password in DATABASE_URL (letters and digits only)
 
-## Frontend (Phase 7)
-React 19 + Vite + Tailwind CSS 4 in `frontend/`. Needs Node.js 20 or newer.
-```bash
-docker compose up -d            # the API, on http://localhost:8000
-cd frontend
-npm install
-npm run dev                     # the app, on http://localhost:5173
+docker compose up --build -d                                       # API: http://localhost:8000
+docker compose exec backend python manage.py seed_demo             # a year of sample data
+cd frontend && npm install && npm run dev                          # app: http://localhost:5173
 ```
-Sign in with the demo account (`docker compose exec backend python manage.py seed_demo`): `demo@spendwise.app` / `DemoPass123!`.
-The dev server forwards `/api` to Django, so the browser sees one origin (no CORS; the refresh cookie works as designed).
-Frontend tests and a production build: `npm test`, `npm run build`.
+Sign in as `demo@spendwise.app` with `DemoPass123!`. This account is for development: `seed_demo` refuses to run in production unless forced.
+
+| Also useful | |
+|---|---|
+| API documentation (Swagger) | http://localhost:8000/api/docs/ |
+| Create an admin for http://localhost:8000/admin/ | `docker compose exec backend python manage.py createsuperuser` |
+| Create due recurring payments now | `docker compose exec backend python manage.py generate_recurring` |
+| Start again with fresh sample data | `docker compose exec backend python manage.py seed_demo --reset` |
+| Stop everything (data is kept) | `docker compose down` |
 
 ## Tests
 ```bash
-make test
+docker compose run --rm backend pytest       # 426 tests, on real PostgreSQL
+cd frontend && npm test                      # 316 tests
 ```
+On every push, GitHub Actions runs both suites (the frontend also at UTC+14 and UTC−11), builds the production images, deploys them inside CI and checks the running site.
+
+## Deploy
+Step by step for AWS EC2, including HTTPS, backups and rollback: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). After the first setup, a release is `scripts/deploy.sh`.
+
+## Known limits
+- The spending estimate needs at least 6 months with expenses, and does not know about yearly bills or one-off costs.
+- Currency is a label. Amounts are never converted.
+- Production runs on one server, with a few seconds of downtime per release.
+- Sign-in throttling is counted per process. An exact limit across processes would need Redis.
+
+## Documentation
+| | |
+|---|---|
+| [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md) | Every decision, its reason and its trade-off (ADR-1 to ADR-19) |
+| [`docs/API.md`](docs/API.md) | Endpoint overview |
+| [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Entity diagram |
+| [`docs/ML.md`](docs/ML.md) | Model card for the spending estimate |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Production setup and operations |
 
 ## Layout
 ```
-backend/config/    settings (base/dev/prod), urls
-backend/common/    error envelope, pagination, user-scoped viewset, health check
-backend/apps/      accounts (custom User); other apps are added phase by phase
+backend/apps/      accounts, transactions, budgets, notifications, analytics, recurring, savings_goals
+backend/common/    shared: errors, money, time, user isolation, management commands
+backend/ml/        forecasting, without any Django
+frontend/src/      api, components, context, hooks, pages, routes, utils
+nginx/  scripts/  deploy/    production web server, deploy and backup scripts, cron jobs
 ```
-
-## Roadmap
-Phase 0 foundation ✅ · 1 auth ✅ · 2 transactions ✅ · 3 budgets/notifications ✅ · 4 dashboard/analytics ✅ · 5 recurring ✅ · 6 goals ✅ · 7 frontend foundation ✅ · 8 frontend pages (8a transactions ✅, 8b budgets + notifications ✅, 8c analytics ✅, 8d goals + recurring ✅, 8e settings ✅) · 9 ML prediction · 10 deploy · 9 ML · 10 deploy

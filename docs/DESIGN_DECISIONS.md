@@ -143,7 +143,7 @@ calls it from cron. Later, a Celery task is a 3-line wrapper that calls the same
 
 **Known limits.**
 - Insights compare a partial current month with a full previous month early in the month, so "decreased" messages are common in the first days. A "same period last month" comparison is a possible later refinement.
-- `analytics/prediction/` arrives in Phase 9.
+- `analytics/prediction/`: see ADR-18.
 
 ## ADR-10: Phase 5 recurring transactions
 **Idempotency, in layers** (each one is tested; the first two with real parallel workers on Postgres):
@@ -353,5 +353,52 @@ The page has three sections, chosen by `?tab=` (Profile by default; an unknown v
 
 **Known limits.** Categories cannot be reordered or given icons. The password page cannot list or end individual sessions. Budgets set for a deleted category are deleted with it, which the dialog says.
 
+## ADR-18: Phase 9 expense prediction
+`docs/ML.md` is the full model card.
+
+| Decision | Reason |
+|---|---|
+| The forecaster (`backend/ml/`) contains no Django | It can be tested in milliseconds without a database, and improved on its own |
+| Four simple candidates; the user's own backtest picks one | Different people spend differently. With 6 to 36 points, a complex model would memorise noise |
+| "Same as last month" always competes and is always reported | If a method cannot beat the obvious guess, the user should be able to see it |
+| Calculated per request, nothing stored | Always matches the transactions, no stale models to manage, no data shared between users. 36 months takes about 0.2 s |
+| Always HTTP 200, with `status` | "Not enough history" is a normal state for a new user, not an error |
+| The current month is predicted, and never learned from | Half a month would look like a fall in spending |
+| The page says "estimate" and "give or take about $141", never "will" or "usually within" | The figure is the *average* miss, so larger misses are normal. Promising a range would be wrong |
+| An improvement over the baseline is mentioned only when there is one; fewer than 4 tested months adds a warning | No overselling |
+| With no forecast, the card shows the reason (and progress towards 6 months) but no chart and no number | Consistent with ADR-3 |
+| The card ignores the page's period picker, and says so | The estimate is always for the current month |
+| The estimate's bar is pale with a dashed outline, backtest estimates are amber dots | Recorded and estimated amounts can never be confused. The two colours pass a colour-blindness check in both themes |
+
+**First visual review.** The app was opened in a real browser for the first time (every page, desktop and phone, light and dark on desktop). Two layout faults were found and fixed: the edit and delete buttons in the transactions table were stacked, doubling the row height, and budget names were cut short on phones.
+
+**Restored fix.** The timezone fix described in the addendum after ADR-15 (`timeAgo`, the notification tooltip and the CI runs at UTC+14 and UTC-11) had never been committed. It is now in the code, with an explicit test for each side of midnight.
+
+## ADR-19: Phase 10 production deployment
+Builds on ADR-4. The how-to is `docs/DEPLOYMENT.md`.
+
+| Decision | Reason |
+|---|---|
+| `docker-compose.prod.yml` stands alone instead of overriding the development file | An override cannot remove published ports or source mounts safely. One file shows exactly what runs |
+| One Nginx image contains the built React app and the configuration | A release is one artefact, and page and API are always on one origin (ADR-2) |
+| Only Nginx publishes ports. Django and Postgres share a network without a route to the internet | Neither needs one, so a compromised container cannot call out |
+| Nginx starts with a temporary self-signed certificate until Let's Encrypt has issued one | Otherwise Nginx cannot start without a certificate, and the certificate cannot be issued without Nginx |
+| Nginx has a health check of its own | Found in testing: with a broken configuration it restarted in a loop while `up --wait` reported success |
+| Nginx listens on IPv4 only | Found in testing: an IPv6 listener stops it from starting where IPv6 is switched off. Docker forwards IPv6 visitors anyway |
+| `backend` is looked up through Docker's DNS every 10 s | With a fixed address, Nginx answers 502 after each backend redeploy |
+| `X-Forwarded-For` is replaced, not appended | A client cannot dodge the login throttle with a made-up address (checked on the running stack) |
+| Security headers come only from Nginx; Django's copies are hidden | Each header is sent once, for pages and API alike |
+| Strict Content-Security-Policy: scripts only from our own files. The theme script moved from `index.html` to `theme-init.js` | Injected scripts do not run. `/api/docs/` has its own looser policy, because Swagger UI comes from a CDN |
+| HSTS for this host only, without `includeSubDomains` or `preload` | Those would force HTTPS on every other subdomain of the domain, and are slow to undo |
+| Requests for unknown host names are dropped | Scanners that try the bare IP address get nothing |
+| Gunicorn loads the app before forking (`--preload`) and uses one maths thread | pandas and scikit-learn are loaded once and shared, instead of once per worker |
+| Migrations and `collectstatic` are steps in `deploy.sh`, after an automatic backup | Never run by several containers at once, and there is always a way back |
+| Backups are read back before they count; `restore.sh` first saves the current data | An unreadable backup is worse than none, and a mistaken restore can be undone |
+| `generate_recurring` runs hourly, not daily | A single run at 00:05 UTC is up to a day late for users west of Greenwich. It is idempotent (ADR-10) |
+| CI builds the production images and runs `deploy.sh` with its smoke test | The deployment itself is tested on every push |
+| No automatic deployment from GitHub | It would need SSH open to GitHub's changing addresses, or a paid setup. `scripts/deploy.sh` is one command |
+
+**Known limits.** One server, a few seconds of downtime per deploy, throttle counters per process, no monitoring. `DEPLOYMENT.md` lists the next steps.
+
 ---
-**Phase 8 (all frontend pages) is complete.** Remaining: Phase 9 (expense prediction with Pandas and scikit-learn, and its card on the Analytics page) and Phase 10 (Docker for the frontend, Nginx and HTTPS, AWS deployment, final documentation and diagram).
+All planned phases (0 to 10) are complete.

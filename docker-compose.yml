@@ -1,4 +1,4 @@
-# Development stack. Production adds Nginx + TLS in docker-compose.prod.yml (Phase 10).
+# Development stack. Production (Nginx, HTTPS) is docker-compose.prod.yml.
 services:
   db:
     image: postgres:16-alpine
