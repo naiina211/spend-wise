@@ -1,4 +1,14 @@
+.env
+*.pyc
+__pycache__/
+.venv/
+.pytest_cache/
 node_modules/
 dist/
-.env
-*.local
+staticfiles/
+*.sqlite3
+.DS_Store
+
+# Production server
+backups/
+cron.log

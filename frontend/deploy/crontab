@@ -1,0 +1,14 @@
+# Scheduled jobs. Install for the user that owns /opt/spendwise:  crontab deploy/crontab   (replaces that user's crontab)
+# Times are the server's (UTC on EC2). Every job is safe to run twice.
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin:/snap/bin
+DC=docker compose -f docker-compose.prod.yml exec -T backend python manage.py
+
+# Recurring payments: hourly, so they appear soon after midnight in every user's own timezone.
+5 * * * *    cd /opt/spendwise && $DC generate_recurring     >> cron.log 2>&1
+# Monthly summary notification, on the 1st.
+0 6 1 * *    cd /opt/spendwise && $DC send_monthly_summaries >> cron.log 2>&1
+# Nightly backup.
+30 2 * * *   cd /opt/spendwise && scripts/backup.sh          >> cron.log 2>&1
+# Remove expired sign-in tokens, weekly.
+15 3 * * 0   cd /opt/spendwise && $DC flushexpiredtokens     >> cron.log 2>&1

@@ -1,0 +1,86 @@
+# Production stack for one server. Usage and first-time setup: docs/DEPLOYMENT.md
+#   docker compose -f docker-compose.prod.yml up -d
+name: spendwise-prod
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:                                # without limits, container logs eventually fill the disk
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    <<: *common
+    image: postgres:16-alpine
+    environment:                          # only what Postgres needs, not every secret in .env
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [internal]                  # no published port and no route to the internet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    <<: *common
+    image: spendwise-backend
+    build: { context: ./backend, target: prod }
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+    volumes: ["static:/app/staticfiles"]
+    networks: [internal]
+    cap_drop: [ALL]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:                          # speaks to Django the way Nginx does, or it would be redirected to https
+      test: ["CMD", "python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/v1/health/', headers={'Host': os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0], 'X-Forwarded-Proto': 'https'}), timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  nginx:
+    <<: *common
+    image: spendwise-nginx
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+      NGINX_ENVSUBST_FILTER: ^DOMAIN$$     # touch nothing else in the template
+    ports: ["80:80", "443:443"]
+    volumes:
+      - static:/srv/static:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot-web:/var/www/certbot:ro
+    networks: [internal, edge]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:                          # lets a deploy fail loudly if Nginx rejects its configuration
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  certbot:                                # renews when fewer than 30 days are left; does nothing before init-tls.sh
+    <<: *common
+    image: certbot/certbot
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - certbot-web:/var/www/certbot
+    networks: [edge]
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
+
+networks:
+  internal: { internal: true }
+  edge:
+
+volumes:
+  pgdata:
+  static:
+  letsencrypt:
+  certbot-web:
