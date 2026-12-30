@@ -1,6 +1,6 @@
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatMoney, formatPercent } from "@/utils/format";
-import { categoryData, COLORS, incomeExpenseData, savingsData, weeklyData } from "./chartData";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, ErrorBar, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatMoney, formatMonth, formatPercent } from "@/utils/format";
+import { categoryData, COLORS, incomeExpenseData, predictionData, savingsData, weeklyData } from "./chartData";
 
 const AXIS = { tick: { fill: "currentColor", fontSize: 12 }, stroke: "currentColor", strokeOpacity: 0.3 };
 const compact = (currency) => new Intl.NumberFormat(undefined, { notation: "compact", style: "currency", currency, maximumFractionDigits: 1 });
@@ -12,7 +12,7 @@ function MoneyTooltip({ active, payload, currency, lines }) {
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-2 text-[13px] shadow-pop">
       <p className="font-medium text-ink">{label ?? raw.category?.name}</p>
-      {lines.map((l) => (
+      {lines.filter((l) => !l.optional || (raw[l.field] ?? null) !== null).map((l) => (
         <p key={l.field} className="text-ink-soft">{l.label}: <span className="figure text-ink">{l.format ? l.format(raw) : formatMoney(raw[l.field], currency)}</span></p>
       ))}
     </div>
@@ -102,6 +102,34 @@ export function SavingsChart({ rows, currency }) {
         </ComposedChart>
       </Frame>
       <Key items={[{ label: "Saved each month", color: COLORS.positive }, { label: "Overspent", color: COLORS.negative }, { label: "Running total", color: COLORS.line }]} />
+    </>
+  );
+}
+
+export function PredictionChart({ prediction, currency }) {
+  const data = predictionData(prediction);
+  return (
+    <>
+      <Frame label={`Bar chart of spending in past months, followed by the estimate for ${formatMonth(prediction.target_month)}. Dots show what this method would have estimated for each past month. The figures are in the table below.`}>
+        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.15} />
+          <XAxis dataKey="label" {...AXIS} minTickGap={12} />
+          <YAxis tickFormatter={(v) => compact(currency).format(v)} width={60} {...AXIS} />
+          <Tooltip cursor={{ fill: "currentColor", fillOpacity: 0.06 }} content={<MoneyTooltip currency={currency} lines={[
+            { field: "actual", label: "Actually spent", optional: true }, { field: "predicted", label: "Test estimate", optional: true },
+            { field: "estimate", label: "Estimate", optional: true }, { field: "low", label: "Low end", optional: true }, { field: "high", label: "High end", optional: true }]} />} />
+          <Bar dataKey="value" maxBarSize={44} radius={[4, 4, 0, 0]}>
+            {data.map((d) => <Cell key={d.label} fill={COLORS.expenses} {...(d.isForecast && { fillOpacity: 0.2, stroke: COLORS.expenses, strokeWidth: 1.5, strokeDasharray: "4 3" })} />)}
+            <ErrorBar dataKey="spread" width={8} strokeWidth={2} stroke="currentColor" />
+          </Bar>
+          <Line dataKey="backtest" type="linear" stroke={COLORS.backtest} strokeWidth={2} dot={{ r: 4, fill: COLORS.backtest, strokeWidth: 0 }} />
+        </ComposedChart>
+      </Frame>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-soft">
+        <li className="flex items-center gap-2"><span className="size-2.5 rounded-sm" style={{ background: COLORS.expenses }} aria-hidden="true" />Actually spent</li>
+        <li className="flex items-center gap-2"><span className="size-2.5 rounded-sm border border-dashed" style={{ borderColor: COLORS.expenses, background: `${COLORS.expenses}33` }} aria-hidden="true" />Estimate, with its typical error</li>
+        <li className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: COLORS.backtest }} aria-hidden="true" />What this method would have estimated</li>
+      </ul>
     </>
   );
 }

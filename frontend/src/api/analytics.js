@@ -9,6 +9,7 @@ export const fetchCategoryBreakdown = (range, { signal } = {}) => get("/analytic
 export const fetchWeeklyTrend = (range, { signal } = {}) => get("/analytics/weekly-trend/", rangeParams(range), signal);
 export const fetchMonthlyComparison = (range, { signal } = {}) => get("/analytics/monthly-comparison/", rangeParams(range), signal);
 export const fetchSavingsTrend = (range, { signal } = {}) => get("/analytics/savings-trend/", rangeParams(range), signal);
+export const fetchPrediction = ({ signal } = {}) => get("/analytics/prediction/", undefined, signal);
 export const fetchInsights = (month, { signal } = {}) => get("/insights/", { month }, signal);
 
 export async function exportReport(range) {

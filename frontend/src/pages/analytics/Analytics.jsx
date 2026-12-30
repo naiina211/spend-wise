@@ -18,9 +18,10 @@ import { todayIn } from "@/utils/dates";
 import { saveBlob } from "@/utils/download";
 import { formatDate, formatMonth, formatMonthShort, formatMoney, formatPercent, formatShortDate } from "@/utils/format";
 import { ChartCard } from "./ChartCard";
+import { PredictionCard } from "./PredictionCard";
 import { parseRange, PRESETS, rangeToParams, validateCustom } from "./range";
 
-// All four charts live in one module, so the charting library downloads once, and only on this page.
+// All the charts live in one module, so the charting library downloads once, and only on this page.
 const chart = (name) => lazy(() => import("./charts").then((m) => ({ default: m[name] })));
 const IncomeExpenseChart = chart("IncomeExpenseChart");
 const CategoryDonut = chart("CategoryDonut");
@@ -202,6 +203,8 @@ export default function Analytics() {
           table={{ columns: ["Month", "Saved", "Rate", "Running total"], rows: (d) => d.results.map((r) => [formatMonthShort(r.month), formatMoney(r.savings, currency), formatPercent(r.savings_percent), formatMoney(r.cumulative_savings, currency)]) }}>
           {(d) => <SavingsChart rows={d.results} currency={currency} />}
         </ChartCard>
+
+        <PredictionCard className="xl:col-span-2" currency={currency} />
       </div>
     </div>
   );

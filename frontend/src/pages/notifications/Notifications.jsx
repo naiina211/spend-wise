@@ -53,7 +53,7 @@ export function groupByDay(items, timeZone, now = new Date()) {
   return groups;
 }
 
-function Item({ n, onRead }) {
+function Item({ n, onRead, timeZone }) {
   const { icon: Icon, color } = STYLE[n.type] ?? STYLE.monthly_summary;
   const dest = destinationFor(n);
   return (
@@ -65,7 +65,7 @@ function Item({ n, onRead }) {
             {n.title}
             {!n.is_read && <><span className="ml-2 inline-block size-2 rounded-full bg-brand-600 align-middle" aria-hidden="true" /><span className="sr-only"> (unread)</span></>}
           </p>
-          <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString()} className="shrink-0 text-[13px] text-ink-faint">{timeAgo(n.created_at)}</time>
+          <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString(undefined, { timeZone })} className="shrink-0 text-[13px] text-ink-faint">{timeAgo(n.created_at, undefined, timeZone)}</time>
         </div>
         <p className="mt-0.5 text-sm text-ink-soft">{n.message}</p>
         <div className="mt-2 flex items-center gap-4 text-[13px]">
@@ -136,7 +136,7 @@ export default function Notifications() {
         {groups.map((g) => (
           <section key={g.label} aria-label={g.label}>
             <h2 className="border-b border-line bg-surface-muted/60 px-5 py-2 text-[13px] font-semibold text-ink-soft">{g.label}</h2>
-            <ul className="divide-y divide-line">{g.items.map((n) => <Item key={n.id} n={n} onRead={markRead} />)}</ul>
+            <ul className="divide-y divide-line">{g.items.map((n) => <Item timeZone={user.profile.timezone} key={n.id} n={n} onRead={markRead} />)}</ul>
           </section>
         ))}
         <Pagination page={page} pageSize={PAGE_SIZE} count={data.count} onPage={setPage} />

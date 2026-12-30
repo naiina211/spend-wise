@@ -16,7 +16,17 @@ const envelope = (code, message, details = null) => ({ error: { code, message, d
 const TODAY = todayIn("UTC");
 const DEFAULT = presetRange("6m", TODAY);
 
+const PREDICTION = {
+  status: "ok", target_month: "2026-12", predicted_expenses: "3432.67", typical_error: "141.01", range: { low: "3291.66", high: "3573.68" },
+  model: { name: "moving_average_3", label: "Recent average", description: "Averages your last three months." },
+  metrics: { mae: "141.01", rmse: "192.08", mape: 4.0, backtest_months: 6, baseline_mae: "227.54", improvement_percent: 38.0 },
+  candidates: [{ name: "last_month", label: "Same as last month", mae: "227.54" }, { name: "moving_average_3", label: "Recent average", mae: "141.01" }],
+  history: [{ month: "2026-09", actual: "2511.11", predicted: null }, { month: "2026-10", actual: "3611.12", predicted: "3357.58" }, { month: "2026-11", actual: "3388.89", predicted: "3412.83" }],
+  months_used: 3, months_with_data: 3, gap_months: 0, trained_from: "2026-09", trained_to: "2026-11",
+};
+const NOT_ENOUGH = { status: "insufficient_data", reason: "not_enough_history", months_available: 2, months_required: 6, message: "Forecasts need at least 6 months of recorded expenses, and you have 2." };
 const FIXTURE = {
+  pred: PREDICTION,
   ie: { results: [
     { month: "2026-10", income: "4000.00", expenses: "2500.50", savings: "1499.50" },
     { month: "2026-11", income: "4200.25", expenses: "3000.00", savings: "1200.25" },
@@ -39,11 +49,12 @@ const FIXTURE = {
     { id: "savings:rate", type: "savings", severity: "warning", message: "You've spent more than you earned this month (spending is 150% of income).", data: {} }] },
 };
 const EMPTY = {
+  pred: NOT_ENOUGH,
   ie: { results: [{ month: "2026-12", income: "0.00", expenses: "0.00", savings: "0.00" }] }, cat: { total: "0.00", type: "expense", results: [] },
   week: { results: [{ week_start: "2026-12-14", income: "0.00", expenses: "0.00" }] }, mom: { results: [{ month: "2026-12", expenses: "0.00", change_amount: null, change_percent: null }] },
   sav: { results: [{ month: "2026-12", income: "0.00", expenses: "0.00", savings: "0.00", savings_percent: null, cumulative_savings: "0.00" }] }, ins: { month: "2026-12", results: [] },
 };
-const PATHS = { ie: "/analytics/income-vs-expense/", cat: "/analytics/category-breakdown/", week: "/analytics/weekly-trend/", mom: "/analytics/monthly-comparison/", sav: "/analytics/savings-trend/", ins: "/insights/" };
+const PATHS = { ie: "/analytics/income-vs-expense/", cat: "/analytics/category-breakdown/", week: "/analytics/weekly-trend/", mom: "/analytics/monthly-comparison/", sav: "/analytics/savings-trend/", ins: "/insights/", pred: "/analytics/prediction/" };
 
 let mock;
 const calls = (key) => mock.history.get.filter((r) => r.url === PATHS[key]);
@@ -189,7 +200,7 @@ describe("the cards", () => {
     server();
     renderAt();
     await ready();
-    expect(screen.getAllByText("Show data as a table")).toHaveLength(3);
+    expect(screen.getAllByText("Show data as a table")).toHaveLength(4);
     const income = within(screen.getByRole("heading", { name: "Income and spending" }).closest("div").parentElement);
     expect(income.getByText("$4,200.25")).toBeInTheDocument();
     expect(income.getByText("-$500.00")).toBeInTheDocument();
@@ -214,6 +225,108 @@ describe("the cards", () => {
     expect(screen.getByText("For " + new Date(`${TODAY.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" }))).toBeInTheDocument();
     expect(screen.getByText("You have spent 85% of your monthly budget.")).toBeInTheDocument();
     expect(screen.getByText(/spending is 150% of income/)).toBeInTheDocument();
+  });
+});
+
+describe("spending estimate", () => {
+  const card = () => within(screen.getByRole("heading", { name: "Spending estimate" }).closest("div").parentElement);
+  const show = async (changes = {}, wait = "$3,432.67") => {
+    server({ ...FIXTURE, pred: { ...PREDICTION, ...changes } });
+    renderAt();
+    await ready();
+    if (wait) await waitFor(() => expect(card().getAllByText(wait).length).toBeGreaterThan(0));
+  };
+  const metrics = (m) => ({ metrics: { ...PREDICTION.metrics, ...m } });
+
+  it("shows the estimate, its usual error and how that compares with repeating last month", async () => {
+    await show();
+    expect(card().getByText("Expected spending in December 2026")).toBeInTheDocument();
+    expect(card().getByText("Give or take about $141")).toBeInTheDocument();
+    expect(card().getByText("Tested on 6 past months, this method missed by about $141 on average, versus $228 for simply repeating the month before.")).toBeInTheDocument();
+    expect(card().queryByText(/short track record/)).not.toBeInTheDocument();
+    expect(card().getByRole("img", { name: /followed by the estimate for December 2026/ })).toBeInTheDocument();
+  });
+
+  it("never promises: no 'will' anywhere on the card", async () => {
+    await show();
+    expect(screen.getByRole("heading", { name: "Spending estimate" }).closest("div").parentElement.textContent).not.toMatch(/\bwill\b/i);
+  });
+
+  it.each([["zero", 0], ["unknown", null]])("does not claim an improvement when it is %s", async (_name, improvement_percent) => {
+    await show(metrics({ improvement_percent }));
+    expect(card().getByText("Tested on 6 past months, this method missed by about $141 on average.")).toBeInTheDocument();
+    expect(card().queryByText(/versus/)).not.toBeInTheDocument();
+  });
+
+  it("warns when it could only be tested on a few months", async () => {
+    await show(metrics({ backtest_months: 1 }));
+    expect(card().getByText(/^Tested on 1 past month, /)).toBeInTheDocument();
+    expect(card().getByText(/short track record/)).toBeInTheDocument();
+  });
+
+  it("does not round a small error down to nothing", async () => {
+    await show({ typical_error: "0.40", ...metrics({ mae: "0.40" }) });
+    expect(card().getByText("Give or take about $0.40")).toBeInTheDocument();
+  });
+
+  it("words a perfectly steady history without a zero error", async () => {
+    await show({ typical_error: "0.00", ...metrics({ mae: "0.00", baseline_mae: "0.00", improvement_percent: null }) });
+    expect(card().getByText(/matched your past months exactly/)).toBeInTheDocument();
+    expect(card().queryByText(/Give or take/)).not.toBeInTheDocument();
+  });
+
+  it("explains the method, the data used and empty months", async () => {
+    await show({ gap_months: 1 });
+    const how = within(card().getByText("How this works").closest("details"));
+    expect(how.getByText("Recent average")).toBeInTheDocument();
+    expect(how.getByText(/We try 2 simple methods/)).toBeInTheDocument();
+    expect(how.getByText(/September 2026 to November 2026.*1 month has no recorded expenses and counts as zero/)).toBeInTheDocument();
+  });
+
+  it("has every number in the table, with a dash where there was no test estimate", async () => {
+    await show();
+    const rows = card().getAllByRole("row").map((r) => [...r.children].map((c) => c.textContent));
+    expect(rows[0]).toEqual(["Month", "Spent", "Estimate"]);
+    expect(rows[1].slice(1)).toEqual(["$2,511.11", "–"]);
+    expect(rows[2].slice(1)).toEqual(["$3,611.12", "$3,357.58"]);
+    expect(rows[4].slice(1)).toEqual(["–", "$3,432.67"]);
+  });
+
+  it("shows progress, and no number or chart, when there is not enough history", async () => {
+    server({ ...FIXTURE, pred: NOT_ENOUGH });
+    renderAt();
+    await ready();
+    expect(await screen.findByText(NOT_ENOUGH.message)).toBeInTheDocument();
+    expect(card().getByRole("progressbar", { name: "Months of history collected" })).toHaveAttribute("aria-valuenow", "33");
+    expect(card().getByText("2 of 6 months")).toBeInTheDocument();
+    expect(card().queryByRole("img")).not.toBeInTheDocument();
+    expect(card().queryByText(/\$/)).not.toBeInTheDocument();
+    expect(card().queryByText("Show data as a table")).not.toBeInTheDocument();
+  });
+
+  it("explains outdated history without a progress bar", async () => {
+    server({ ...FIXTURE, pred: { ...NOT_ENOUGH, reason: "inactive", months_available: 9, message: "You haven't recorded any expenses lately." } });
+    renderAt();
+    expect(await screen.findByText("You haven't recorded any expenses lately.")).toBeInTheDocument();
+    expect(card().queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("fails alone and recovers", async () => {
+    mock.onGet(PATHS.pred).replyOnce(500, "boom");
+    server();
+    renderAt();
+    await ready();
+    expect(await card().findByRole("alert")).toHaveTextContent("Something went wrong on our side");
+    await userEvent.click(card().getByRole("button", { name: /Try again/ }));
+    expect(await screen.findByText("Expected spending in December 2026")).toBeInTheDocument();
+  });
+
+  it("is not reloaded by the period picker, because it does not depend on it", async () => {
+    await show();
+    await userEvent.click(screen.getByRole("radio", { name: "3 months" }));
+    await waitFor(() => expect(calls("ie")).toHaveLength(2));
+    expect(calls("pred")).toHaveLength(1);
+    expect(last("pred")).toBeUndefined();
   });
 });
 

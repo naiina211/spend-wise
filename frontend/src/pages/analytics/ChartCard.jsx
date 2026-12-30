@@ -29,12 +29,12 @@ export function DataTable({ columns, rows }) {
 }
 
 /** A card that loads, fails and recovers on its own: one broken endpoint never blanks the page. */
-export function ChartCard({ title, description, query, isEmpty, emptyText = "No activity in this period.", table, className = "", children }) {
+export function ChartCard({ title, description, query, isEmpty, emptyText = "No activity in this period.", renderEmpty, table, className = "", children }) {
   const { data, error, loading, reload } = query;
   let content;
   if (loading && !data) content = <Skeleton className="h-[260px] w-full" />;
   else if (error) content = <Alert tone="error" action={<Button size="sm" variant="secondary" onClick={reload}><RefreshCw className="size-3.5" aria-hidden="true" />Try again</Button>}>{error.message}</Alert>;
-  else if (isEmpty(data)) content = <p className="grid h-[160px] place-items-center text-center text-sm text-ink-soft">{emptyText}</p>;
+  else if (isEmpty(data)) content = renderEmpty ? renderEmpty(data) : <p className="grid h-[160px] place-items-center text-center text-sm text-ink-soft">{emptyText}</p>;
   else {
     content = (
       <>

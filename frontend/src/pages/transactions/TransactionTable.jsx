@@ -17,7 +17,7 @@ function SortHeader({ label, field, sort, onSort, className = "" }) {
   );
 }
 
-const iconButton = "grid size-8 place-items-center rounded-lg text-ink-faint hover:bg-surface-muted hover:text-ink";
+const iconButton = "inline-grid size-8 place-items-center rounded-lg text-ink-faint hover:bg-surface-muted hover:text-ink";
 
 /** One markup for every screen size: a real <table> on wide screens that reflows into stacked cards on phones. */
 export function TransactionTable({ items, currency, sort, onSort, onEdit, onDelete }) {

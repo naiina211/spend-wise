@@ -27,7 +27,7 @@ export function OverallBudgetCard({ row, currency, onEdit, onDelete }) {
   return (
     <Card className="p-6">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-sm font-semibold text-ink">Overall monthly budget</h2>
           <Badge tone={s.tone}>{s.label}</Badge>
         </div>
@@ -47,15 +47,14 @@ export function CategoryBudgetRow({ row, currency, onEdit, onDelete }) {
   const name = row.category.name;
   return (
     <li className="px-5 py-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-ink">
+      <div className="flex flex-wrap items-center gap-x-3 sm:flex-nowrap">
+        <p className="flex min-w-0 flex-1 items-center gap-2.5 text-sm font-medium text-ink">
           <span className="size-2.5 shrink-0 rounded-full" style={{ background: row.category.color }} aria-hidden="true" />
           <span className="truncate">{name}</span>
         </p>
-        <div className="flex items-center gap-3">
-          <p className="figure text-sm text-ink"><span className="font-medium">{formatMoney(row.spent, currency)}</span> <span className="text-ink-faint">of {formatMoney(row.amount, currency)}</span></p>
-          <RowActions label={`${name} budget`} onEdit={onEdit} onDelete={onDelete} />
-        </div>
+        {/* On phones the amounts drop to their own line, so the category name is never cut short. */}
+        <p className="figure text-sm text-ink max-sm:order-last max-sm:w-full"><span className="font-medium">{formatMoney(row.spent, currency)}</span> <span className="text-ink-faint">of {formatMoney(row.amount, currency)}</span></p>
+        <RowActions label={`${name} budget`} onEdit={onEdit} onDelete={onDelete} />
       </div>
       <div className="mt-3"><ProgressBar value={row.percent_used} tone={s.bar} label={`${name} budget used`} /></div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">

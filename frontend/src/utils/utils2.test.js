@@ -33,7 +33,9 @@ describe("timeAgo", () => {
     expect(timeAgo(ago(3 * 86_400_000), now)).toBe("3 days ago");
   });
   it("falls back to the date after a week", () => {
-    expect(timeAgo(ago(10 * 86_400_000), now)).toBe("Feb 28, 2026");
+    expect(timeAgo(ago(10 * 86_400_000), now, "UTC")).toBe("Feb 28, 2026");
+    expect(timeAgo("2026-02-28T20:00:00Z", now, "Asia/Kolkata")).toBe("Mar 1, 2026");       // the user's date, not the machine's
+    expect(timeAgo("2026-02-28T20:00:00Z", now, "America/New_York")).toBe("Feb 28, 2026");
   });
 });
 

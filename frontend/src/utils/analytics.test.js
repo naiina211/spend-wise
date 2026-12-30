@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromCents, percentOf, sumCents, toCents } from "./cents";
 import { formatMonthShort, formatShortDate } from "./format";
-import { categoryData, incomeExpenseData, savingsData, weeklyData } from "@/pages/analytics/chartData";
+import { categoryData, incomeExpenseData, predictionData, savingsData, weeklyData } from "@/pages/analytics/chartData";
 import { parseRange, presetRange, rangeToParams, validateCustom } from "@/pages/analytics/range";
 
 describe("exact money maths (cents)", () => {
@@ -88,6 +88,12 @@ describe("chart data", () => {
     expect(weeklyData([{ week_start: "2026-03-02", income: "0.00", expenses: "12.00" }])[0]).toMatchObject({ label: "Mar 2", expenses: 12 });
     expect(savingsData([{ month: "2026-03", savings: "-5.00", cumulative_savings: "20.00", savings_percent: -5 }])[0]).toMatchObject({ savings: -5, cumulative: 20 });
     expect(categoryData([{ category: { name: "Food", color: "#F97316" }, total: "9.99" }])[0]).toMatchObject({ name: "Food", value: 9.99, color: "#F97316" });
+  });
+  it("puts the estimate after the past months, with its range as distances", () => {
+    const rows = predictionData({ target_month: "2027-01", predicted_expenses: "100.00", range: { low: "0.00", high: "250.00" },
+      history: [{ month: "2026-11", actual: "80.00", predicted: null }, { month: "2026-12", actual: "0.00", predicted: "80.00" }] });
+    expect(rows.map((r) => [r.label, r.value, r.backtest, r.isForecast])).toEqual([["Nov 26", 80, null, false], ["Dec 26", 0, 80, false], ["Jan 27", 100, null, true]]);
+    expect(rows[2].spread).toEqual([100, 150]);
   });
   it("formats short labels", () => {
     expect(formatShortDate("2026-12-07", "en-US")).toBe("Dec 7");

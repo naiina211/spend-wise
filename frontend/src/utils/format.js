@@ -2,10 +2,10 @@
 // format for display. Never add or compare money as JS numbers; ask the API to do the arithmetic.
 const defaultLocale = () => (typeof navigator !== "undefined" && navigator.language) || "en-US";
 
-export function formatMoney(value, currency = "USD", { locale = defaultLocale(), signed = false } = {}) {
+export function formatMoney(value, currency = "USD", { locale = defaultLocale(), signed = false, whole = false } = {}) {
   const n = Number(value);
   if (value === null || value === undefined || Number.isNaN(n)) return "–";
-  return new Intl.NumberFormat(locale, { style: "currency", currency, signDisplay: signed ? "exceptZero" : "auto" }).format(n);
+  return new Intl.NumberFormat(locale, { style: "currency", currency, signDisplay: signed ? "exceptZero" : "auto", ...(whole && { maximumFractionDigits: 0 }) }).format(n);
 }
 
 export function formatPercent(value, { signed = false } = {}) {
